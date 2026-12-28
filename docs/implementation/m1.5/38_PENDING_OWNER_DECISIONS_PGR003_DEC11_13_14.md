@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-28  
 **Branch:** `fix/m1.5-schema-remediation`  
-**Status:** **`PENDING OWNER APPROVAL`** — No decision below is approved or implemented. Do not fabricate owner approval.
+**Status:** **Architectural direction `APPROVED` on 2026-12-28** — see [41_PHASE_4B_OWNER_APPROVAL_ADDENDUM.md](41_PHASE_4B_OWNER_APPROVAL_ADDENDUM.md) (`PGR-003` Option B; `DEC-11-01`, `DEC-13-01`, `DEC-14-01` Option A). Deployment-specific numeric parameters, origins, TLS configs, and session/step-up durations remain **PENDING** until explicitly configured.
 
 ---
 
