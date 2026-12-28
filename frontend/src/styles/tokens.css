@@ -1,0 +1,38 @@
+/* UDAS — The Security Journal: Design System Tokens */
+:root {
+  /* Core Palette (extracted from approved reference) */
+  --crimson-desk: #a4161a;
+  --crimson-deep: #820e12;
+  --signal-red: #d31d21;
+  --signal-red-soft: #e34234;
+  --ivory-paper: #f3ede0;
+  --ivory-bright: #f8f4ea;
+  --ivory-shade: #e8e0cf;
+  --ink-black: #141414;
+  --ink-charcoal: #222220;
+  --ink-muted: #5a554c;
+  --rule-hair: #1f1e1c;
+  --rule-soft: #b8af9c;
+
+  /* Semantic Status Accents */
+  --verified-green: #2c7a3f;
+  --verified-green-bg: #2f8545;
+  --safety-yellow: #d9a01b;
+  --safety-yellow-bg: #e8b730;
+  --electric-blue: #1f5fd1;
+  --pending-grey: #8d887e;
+  --pending-bg: #dbd5c7;
+
+  /* Typography */
+  --font-display: "Anton", "Impact", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Structural Proportions */
+  --col-left: 214px;
+  --col-right: 292px;
+  --border-ink: 1.5px solid var(--ink-black);
+  --border-thin: 1px solid var(--ink-black);
+  --border-soft: 1px solid var(--rule-soft);
+}
