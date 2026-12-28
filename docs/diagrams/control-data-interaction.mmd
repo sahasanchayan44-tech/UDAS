@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    actor Admin as Administrator
+    actor App as Confidential Application
+    participant CP as Control Plane Module
+    participant DP as Data Plane Module
+    participant Auth as AuthN/AuthZ Context
+    participant PG as PostgreSQL
+    participant V as Vault Transit
+
+    Admin->>CP: Admin session + MFA-protected operation
+    CP->>Auth: Validate admin identity, role, tenant, freshness
+    Auth-->>CP: Authorized principal
+    CP->>PG: Transactional policy/key/credential state + audit/outbox
+    CP->>V: Key operation only for key administration workflow
+    App->>DP: App key ID/secret + bearer token
+    DP->>Auth: Verify app credential and bind tenant/application
+    Auth->>PG: Read app credential verifier and scope
+    DP->>PG: Scoped token lookup and atomic lifecycle update
+    DP->>V: HMAC verification by recorded provider key version
+    Note over CP,DP: Separate modules and credentials; same modular monolith. No bearer-to-admin authentication.

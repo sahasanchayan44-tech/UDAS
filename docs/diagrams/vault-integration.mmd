@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant UDAS as UDAS KeyProvider Adapter
+    participant Auth as Vault Workload Authentication
+    participant V as Vault Transit
+    participant PG as PostgreSQL Key Registry
+
+    UDAS->>Auth: Obtain short-lived workload identity/token
+    Auth-->>UDAS: Token scoped to Transit paths
+    UDAS->>PG: Resolve logical key UUID, purpose, native version, lifecycle
+    UDAS->>V: POST Transit HMAC for active version (issue)
+    V-->>UDAS: HMAC result in configured response representation
+    Note over UDAS,V: Adapter must pin/test exact Vault release, response encoding, native version and ACL behavior.
+    UDAS->>PG: Read recorded version for existing verifier
+    UDAS->>V: POST Transit verify with versioned MAC (active/verify-only)
+    V-->>UDAS: Valid result or invalid-MAC result
+    Note over UDAS,V: Network/permission/seal errors fail closed; no app-key fallback. Runtime compromise can still invoke authorized operations.

@@ -1,0 +1,15 @@
+flowchart LR
+    Caller[Authenticated caller] --> Auth[Application authorization
+    Bind tenant_id and application_id]
+    Auth --> Repo[Repository
+    Explicit tenant/app predicates]
+    Repo --> PG[(PostgreSQL)]
+    PG --> RLS[FORCE RLS
+    Transaction-local GUC]
+    PG --> FK[Composite tenant foreign keys]
+    Roles[Runtime role: no owner, DDL,
+    SUPERUSER, or BYPASSRLS] --> PG
+    Migration[Separate migration/restore roles] --> PG
+    Warning[Level 2 limit:
+    compromised runtime arbitrary SQL
+    can spoof the custom GUC] -.-> RLS

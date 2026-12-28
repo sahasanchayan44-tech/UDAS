@@ -1,0 +1,131 @@
+erDiagram
+    tenants ||--o{ administrators : "employs"
+    tenants ||--o{ applications : "owns"
+    tenants ||--o{ token_policies : "defines"
+    tenants ||--o{ encryption_key_versions : "scopes_or_inherits"
+    applications ||--o{ application_credentials : "authenticates_with"
+    applications ||--o{ credentials : "issues"
+    applications ||--o{ issuance_idempotency_records : "deduplicates"
+    applications ||--o{ devices : "registers_future"
+    token_policies ||--o{ policy_versions : "versions"
+    policy_versions ||--o{ credentials : "governs"
+    credentials ||--|| credential_verifiers : "verified_by"
+    credentials ||--o| credential_secrets : "encrypts_future_totp_hotp"
+    encryption_key_versions ||--o{ credential_verifiers : "keys"
+    credentials ||--o{ revocations : "revoked_by"
+    credentials ||--o{ verification_attempts : "logs"
+    credentials ||--o{ sessions : "establishes_future"
+    devices ||--o{ device_keys : "holds_future"
+    credentials ||--o{ challenges : "issues_future"
+    tenants ||--o{ audit_events : "records"
+    audit_events ||--o| audit_outbox : "queues_siem"
+
+    tenants {
+        uuid id PK
+        text slug UK
+        text status
+        timestamptz created_at
+    }
+    applications {
+        uuid id PK
+        uuid tenant_id FK
+        text name
+        text client_type
+        uuid default_policy_version_id FK
+        text status
+    }
+    application_credentials {
+        uuid id PK
+        uuid tenant_id FK
+        uuid application_id FK
+        text key_id UK
+        bytea secret_verifier
+        uuid key_version_id FK
+        timestamptz expires_at
+        text status
+    }
+    issuance_idempotency_records {
+        uuid id PK
+        uuid tenant_id FK
+        uuid application_id FK
+        text idempotency_key
+        bytes request_hash
+        uuid credential_id FK
+        text public_id
+        timestamptz expires_at
+    }
+    token_policies {
+        uuid id PK
+        uuid tenant_id FK
+        uuid application_id FK
+        text name
+        text protocol_type
+    }
+    policy_versions {
+        uuid id PK
+        uuid tenant_id FK
+        uuid policy_id FK
+        int version_number
+        jsonb config_snapshot
+        boolean is_immutable
+    }
+    credentials {
+        uuid id PK
+        uuid tenant_id FK
+        uuid application_id FK
+        uuid policy_version_id FK
+        text public_id
+        text protocol_type
+        text status
+        boolean single_use
+        int max_uses
+        int use_count
+        timestamptz expires_at
+    }
+    %% credentials.public_id stores 16 canonical Base64url characters for 12 raw random bytes; it is not a UUID.
+    credential_verifiers {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credential_id FK
+        uuid key_version_id FK
+        bytea verifier_hash
+        text algorithm
+    }
+    encryption_key_versions {
+        uuid id PK
+        uuid tenant_id FK
+        text purpose
+        text kms_key_ref
+        int version_number
+        text status
+    }
+    revocations {
+        uuid id PK
+        uuid tenant_id FK
+        uuid credential_id FK
+        text reason
+        timestamptz revoked_at
+    }
+    audit_events {
+        uuid id PK
+        uuid tenant_id FK
+        text event_type
+        text actor_type
+        uuid actor_id
+        jsonb metadata
+        timestamptz occurred_at
+    }
+    audit_outbox {
+        uuid id PK
+        uuid tenant_id FK
+        uuid audit_event_id FK
+        text status
+        int retry_count
+        timestamptz next_attempt_at
+    }
+
+    %% Required unique constraints:
+    %% credentials(tenant_id, application_id, public_id)
+    %% issuance_idempotency_records(tenant_id, application_id, idempotency_key)
+    %% Partial unique active key by purpose and scope.
+    %% Runtime role is non-owner, non-superuser, non-BYPASSRLS; all M1 tenant tables FORCE RLS.

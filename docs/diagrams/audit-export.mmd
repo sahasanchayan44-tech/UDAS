@@ -1,0 +1,16 @@
+sequenceDiagram
+    autonumber
+    participant Tx as Lifecycle transaction
+    participant PG as PostgreSQL audit + outbox
+    participant Worker as Export worker
+    participant Sink as Independent append-only sink
+
+    Tx->>PG: Mutate credential/key state
+    Tx->>PG: Insert audit event with stable event_id
+    Tx->>PG: Insert outbox row in same transaction
+    Tx->>PG: COMMIT all or rollback all
+    Worker->>PG: Lease/read pending outbox rows
+    Worker->>Sink: Export event_id and redacted event
+    Sink-->>Worker: Durable acknowledgement
+    Worker->>PG: Mark delivered / schedule retry
+    Note over Worker,Sink: Delivery is at-least-once; sink deduplicates event_id. Sink choice and retention are owner/deployer decisions.

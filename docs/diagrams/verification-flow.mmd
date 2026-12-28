@@ -1,0 +1,46 @@
+sequenceDiagram
+    autonumber
+    actor Client as Client / Presenter
+    participant App as Relying Application
+    participant DP as UDAS Data Plane
+    participant RL as Layered Rate Limiter (Redis / PostgreSQL)
+    participant Crypto as Framework-Independent Crypto Core
+    participant KP as KeyProvider Adapter
+    participant DB as PostgreSQL (RLS Defense in Depth)
+
+    Client->>App: Request with bearer token
+    App->>DP: POST /v1/auth/verify (application auth + token)
+    DP->>RL: Ingress/global/source pre-auth limit (no DB/Vault yet)
+    DP->>DP: Authenticate app and bind tenant/application
+    DP->>RL: App + same resolved trusted client IP limit
+    alt Redis unavailable
+        RL->>DB: PostgreSQL fallback counter
+        alt Redis and PostgreSQL unavailable
+            RL-->>DP: Fail closed
+            DP-->>App: 503
+        end
+    end
+    DP->>DP: Parse ASCII token and canonical unpadded Base64url
+    Note over DP: public_id decodes to 12 bytes from exactly 16 chars; tenant/application UUIDs are separate 16-byte network-order fields.
+    alt Invalid format
+        DP-->>App: 200 authenticated=false, invalid_credential
+    end
+    DP->>RL: Per-tenant public-ID limit
+    DP->>DB: Scoped lookup (tenant, app, public_id)
+    DB-->>DP: Credential, verifier, policy/key version
+    DP->>KP: Verify existing credential MAC (active or verify_only only)
+    Note over DP,KP: Bearer message profile v1; bearer-verifier purpose; exact recorded key version; 32-byte HMAC-SHA-256.
+    KP-->>DP: Match / mismatch / provider error
+    DP->>DP: Evaluate immutable policy and request context
+    DP->>DB: BEGIN READ COMMITTED; conditional credential UPDATE
+    Note over DP,DB: Credential/key rows serialize lifecycle. Expiry uses one post-lock current-time sample per remediation proposal.
+    alt Revocation/suspension committed first or conditional update returns zero rows
+        DB-->>DP: No update
+        DP-->>App: 200 authenticated=false, invalid_credential
+    else Mutation succeeds
+        DP->>DB: INSERT state audit event + outbox in same transaction
+        DP->>DB: COMMIT
+        DB-->>DP: Commit acknowledged
+        DP-->>App: 200 authenticated=true
+    end
+    Note over App,DB: Commit ordering is guaranteed; network response arrival order is not.

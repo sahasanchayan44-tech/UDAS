@@ -1,0 +1,34 @@
+flowchart LR
+    subgraph External["External Actors & Relying Systems"]
+        Admin["Platform / Tenant Admin"]
+        ConfApp["Confidential Backend App"]
+        PubClient["Public Client (Web / Mobile / Desktop)"]
+        EndUser["End User / Device"]
+    end
+
+    subgraph UDAS["UDAS Self-Hosted Boundary"]
+        CP["UDAS Control Plane (/v1/applications, /v1/policies, /v1/admin)"]
+        DP["UDAS Data Plane (/v1/auth, /v1/credentials; sessions deferred)"]
+        Crypto["Cryptographic Core (M1 CSPRNG/HMAC; HKDF/AEAD future)"]
+    end
+
+    subgraph Infra["Customer-Controlled Infrastructure"]
+        PG[("PostgreSQL Primary (RLS defense in depth)")]
+        Redis[("Optional Redis (Rate Limit / Ephemeral Cache)")]
+        KMS["Vault Transit preferred (adapter conformance pending)"]
+        Audit["Structured Audit & SIEM Sink"]
+    end
+
+    Admin -->|"HTTPS / TLS 1.3 + Admin Auth"| CP
+    ConfApp -->|"HTTPS / TLS 1.3 + App Credential"| DP
+    PubClient -->|"Submits Token to Relying App"| ConfApp
+    EndUser -->|"Uses"| PubClient
+
+    CP --> Crypto
+    DP --> Crypto
+    CP --> PG
+    DP --> PG
+    DP -.->|"Optional / Non-Authoritative"| Redis
+    Crypto -->|"Vault HMAC via KeyProvider (conformance pending)"| KMS
+    CP --> Audit
+    DP --> Audit

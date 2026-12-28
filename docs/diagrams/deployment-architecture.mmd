@@ -1,0 +1,16 @@
+flowchart TD
+    Internet["External Clients & Relying Apps"] -->|"HTTPS / TLS 1.3"| LB["Reverse Proxy / Ingress (Nginx / Caddy / Envoy)"]
+
+    subgraph DockerNet["Self-Hosted Docker / Container Network"]
+        LB -->|"Internal HTTP only on isolated network; else TLS"| API["UDAS Modular Monolith (FastAPI + Gunicorn/Uvicorn)"]
+        API -->|"TLS + restricted runtime role; RLS is defense in depth"| PG[("PostgreSQL 16+ Primary")]
+        API -.->|"Optional TLS / Auth"| Redis[("Redis 7+ (Rate Limits / Non-Authoritative)")]
+    end
+
+    subgraph KeyStorage["Key Isolation Boundary"]
+        API -->|"Vault Transit HMAC; TLS verified; conformance pending"| KMS["Vault Transit (preferred; local provider development-only)"]
+    end
+
+    PG -->|"Streaming Replication / WAL"| PGBak[("Encrypted Backups & PITR")]
+    PG -.->|"Outbox export; not sole recovery source"| Ledger["Independent append-only recovery records (provider TBD)"]
+    API -->|"JSON Structured Logs"| SIEM["Customer Log Collector / SIEM"]

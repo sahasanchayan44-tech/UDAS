@@ -1,0 +1,19 @@
+stateDiagram-v2
+    [*] --> Provisioning
+    Provisioning --> Active: Vault key created and metadata reconciled
+    Active --> VerifyOnly: New key becomes Active in coordinated registry transition
+    VerifyOnly --> Retired: Normal retirement/retention or compromise
+    Active --> Retired: Suspected compromise emergency
+    Retired --> [*]
+
+    note right of Active
+      Issue and verify
+    end note
+    note right of VerifyOnly
+      Verify existing credentials only
+      Never issue
+    end note
+    note right of Retired
+      Reject issue and verify
+      Invalidate linked credentials
+    end note

@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    actor Caller as Calling App / Admin
+    participant API as UDAS Data / Control Plane
+    participant Policy as Policy Engine
+    participant Crypto as Cryptographic Core
+    participant KP as KeyProvider Adapter
+    participant DB as PostgreSQL
+    participant Outbox as Audit Export Worker
+
+    Caller->>API: POST /v1/credentials (Idempotency-Key)
+    API->>API: Authenticate and authorize caller
+    API->>Policy: Resolve immutable effective policy
+    Policy-->>API: Policy snapshot
+    API->>Crypto: Generate canonical token and request fingerprint
+    Note over Crypto: public_id is 12 random bytes encoded as 16 canonical Base64url chars. UUID fields remain 16 network-order bytes.
+    Crypto->>KP: compute_mac_for_issuance (active key only)
+    Note over Crypto,KP: Bearer verifier uses approved bearer-verifier v1 bytes and full 32-byte HMAC-SHA-256.
+    KP-->>Crypto: 32-byte verifier
+    API->>DB: BEGIN; insert scoped idempotency reservation and credential/verifier
+    Note over API,DB: Unique (tenant_id, application_id, idempotency_key) is enforced by PostgreSQL.
+    alt Same key already completed with same request
+        DB-->>API: Existing non-secret identifiers
+        API-->>Caller: 409 secret unavailable; no token replay
+    else Same key with different request fingerprint
+        DB-->>API: Conflict
+        API-->>Caller: 409 idempotency_key_reused
+    else New key wins reservation
+        API->>DB: Insert issuance audit event + outbox; finalize idempotency row
+        API->>DB: COMMIT
+        DB-->>API: Commit acknowledged
+        Outbox-->>Outbox: Deliver asynchronously; deduplicate by event ID
+        API-->>Caller: 201 with plaintext token once
+    end
+    Note over Caller,DB: Token is never stored in PostgreSQL, Redis, logs, or outbox.

@@ -1,0 +1,55 @@
+flowchart TD
+    subgraph Transport["Transport & API Layer (FastAPI)"]
+        RouterCP["Control Plane Routers (/v1/applications, /v1/policies, /v1/admin, /v1/audit)"]
+        RouterDP["Data Plane Routers (/v1/auth, /v1/credentials; sessions deferred)"]
+        AuthMW["Pre-auth ingress controls; then app/admin auth + scoped limits"]
+    end
+
+    subgraph Domain["Domain Services (Modular Monolith)"]
+        TenantSvc["Tenant & App Isolation Service"]
+        PolicyEng["Hierarchical Policy Engine"]
+        LifecycleEng["Credential Lifecycle State Machine"]
+        AuditSvc["Security Audit Service"]
+    end
+
+    subgraph Protocols["Protocol Verification Modules"]
+        BearerMod["Bearer Engine (M1 Primary)"]
+        TOTPMod["TOTP Module (Deferred)"]
+        HOTPMod["HOTP Module (Deferred)"]
+        ChalMod["Challenge-Response Module (Deferred)"]
+    end
+
+    subgraph CryptoCore["Cryptographic Core (Framework-Independent Python)"]
+        CSPRNG["OS CSPRNG (raw bytes; rejection sampling future only)"]
+        KDF["HKDF (Future Mode B only; not M1 default)"]
+        MAC["M1 HMAC-SHA256; constant-time local comparison when applicable"]
+        AEAD["AES-256-GCM Envelope (Future Secrets)"]
+        KeyMgr["Key Version & KMS Adapter Interface"]
+    end
+
+    subgraph Adapters["Infrastructure Adapters"]
+        PGRepo["PostgreSQL Repository (RLS + Transactions)"]
+        RedisAdapter["Optional Redis Rate Limiter (PG Fallback; Fail Closed if Both Unavailable)"]
+        KMSAdapter["KeyProvider Adapter (Vault Transit preferred; conformance pending)"]
+    end
+
+    RouterCP --> AuthMW
+    RouterDP --> AuthMW
+    AuthMW --> TenantSvc
+    AuthMW --> PolicyEng
+    AuthMW --> BearerMod
+    AuthMW --> TOTPMod
+    AuthMW --> HOTPMod
+    AuthMW --> ChalMod
+
+    BearerMod --> LifecycleEng
+    BearerMod --> PolicyEng
+    BearerMod --> CryptoCore
+    BearerMod --> AuditSvc
+
+    TenantSvc --> PGRepo
+    PolicyEng --> PGRepo
+    LifecycleEng --> PGRepo
+    AuditSvc --> PGRepo
+    AuthMW -.-> RedisAdapter
+    KeyMgr --> KMSAdapter

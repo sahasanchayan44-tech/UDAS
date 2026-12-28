@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant Verify as Verification transaction
+    participant DB as PostgreSQL credential row
+    participant Revoke as Revocation transaction
+    participant Audit as Audit/outbox
+
+    Verify->>DB: Conditional UPDATE obtains row lock
+    alt Verification locks/commits first
+        Verify->>Audit: Insert success event/outbox in same TX
+        Verify->>DB: COMMIT verification
+        Revoke->>DB: UPDATE status=revoked; insert revocation
+        Revoke->>Audit: Insert revoke event/outbox
+        Revoke->>DB: COMMIT revocation
+        Note over Verify,Revoke: Verification commit precedes revocation and may succeed.
+    else Revocation locks/commits first
+        Revoke->>DB: UPDATE status=revoked; insert revocation
+        Revoke->>Audit: Insert revoke event/outbox
+        Revoke->>DB: COMMIT revocation
+        Verify->>DB: Conditional UPDATE rechecks row; returns zero
+        Note over Verify,Revoke: No verification mutation commits after revocation.
+    end
+    Note over Verify,DB: Client response arrival order is not guaranteed by database commit order.

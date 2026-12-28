@@ -1,0 +1,18 @@
+flowchart TD
+    Restore[Enter maintenance mode] --> PG[Restore PostgreSQL base backup]
+    PG --> WAL[Replay available WAL to target]
+    WAL --> Ledger{Independent recovery checkpoint
+    available and valid?}
+    Ledger -- No / gap / invalid --> Block[Keep Data Plane blocked]
+    Ledger -- Yes --> Replay[Replay later revocations,
+    disables and recovery events]
+    Replay --> Reconcile[Reconcile key registry
+    with Vault state]
+    Reconcile --> Checks{Tenant, lifecycle,
+    integrity checks pass?}
+    Checks -- No --> Block
+    Checks -- Yes --> Signoff[Operator records evidence/signoff]
+    Signoff --> Resume[Resume traffic]
+    Block --> Emergency[Optional documented emergency
+    key retirement/bulk invalidation]
+    Emergency --> Checks
