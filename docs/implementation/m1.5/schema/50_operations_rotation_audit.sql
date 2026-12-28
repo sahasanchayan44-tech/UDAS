@@ -14,13 +14,15 @@ DECLARE
     child jsonb;
 BEGIN
     IF jsonb_typeof(value) = 'object' THEN
-        FOR k, child IN SELECT key, value FROM jsonb_each(value)
+        FOR k, child IN SELECT e.key, e.value FROM jsonb_each(jsonb_has_forbidden_secret_key.value) AS e
         LOOP
             IF lower(k) = ANY (ARRAY[
                 'secret', 'token', 'plaintext', 'verifier', 'verifier_hash',
                 'verifier_tag', 'raw_key', 'hmac_input', 'hmac_tag', 'password',
                 'session_token', 'app_secret', 'bearer_token', 'private_key',
-                'api_key', 'delivery_secret', 'refresh_token', 'signing_key'
+                'api_key', 'delivery_secret', 'refresh_token', 'signing_key',
+                'client_secret', 'access_token', 'raw_secret', 'credential_secret',
+                'bearer_token_raw', 'app_key_secret', 'secret_value'
             ]) THEN
                 RETURN true;
             END IF;
@@ -29,12 +31,16 @@ BEGIN
             END IF;
         END LOOP;
     ELSIF jsonb_typeof(value) = 'array' THEN
-        FOR child IN SELECT value FROM jsonb_array_elements(value)
+        FOR child IN SELECT a.value FROM jsonb_array_elements(jsonb_has_forbidden_secret_key.value) AS a
         LOOP
             IF udas.jsonb_has_forbidden_secret_key(child) THEN
                 RETURN true;
             END IF;
         END LOOP;
+    ELSIF jsonb_typeof(value) = 'string' THEN
+        IF (value #>> '{}') ~ 'udas_b1_[A-Za-z0-9_-]{16}_' THEN
+            RETURN true;
+        END IF;
     END IF;
     RETURN false;
 END;

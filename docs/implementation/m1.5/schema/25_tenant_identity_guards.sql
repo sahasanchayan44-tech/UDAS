@@ -241,6 +241,8 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, udas
 AS
 $$
+DECLARE
+    approve_count integer;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'administrator recovery requests cannot be deleted'
@@ -281,6 +283,18 @@ BEGIN
             RAISE EXCEPTION 'approved/rejected recovery request requires decided_at'
                 USING ERRCODE = '23514';
         END IF;
+        IF OLD.status = 'pending' AND NEW.status = 'approved' THEN
+            SELECT count(DISTINCT a.approver_administrator_id) INTO approve_count
+              FROM udas.administrator_recovery_approvals a
+             WHERE a.tenant_id = NEW.tenant_id
+               AND a.request_id = NEW.id
+               AND a.decision = 'approve';
+            IF approve_count < NEW.required_approvals THEN
+                RAISE EXCEPTION 'recovery request requires % distinct approvals (found %)',
+                    NEW.required_approvals, approve_count
+                    USING ERRCODE = '23514';
+            END IF;
+        END IF;
         IF NEW.status = 'executed' AND NEW.executed_at IS NULL THEN
             RAISE EXCEPTION 'executed recovery request requires executed_at'
                 USING ERRCODE = '23514';
@@ -302,20 +316,39 @@ AS
 $$
 DECLARE
     creator_id uuid;
+    target_id uuid;
+    req_status text;
+    approver_status text;
 BEGIN
     IF TG_OP IN ('UPDATE', 'DELETE') THEN
         RAISE EXCEPTION 'administrator recovery approvals are append-only'
             USING ERRCODE = '55000';
     END IF;
-    SELECT r.created_by_administrator_id INTO creator_id
+    SELECT r.created_by_administrator_id, r.target_administrator_id, r.status
+      INTO creator_id, target_id, req_status
       FROM udas.administrator_recovery_requests r
      WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.request_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'approval requires same-tenant recovery request'
             USING ERRCODE = '23503';
     END IF;
+    IF req_status <> 'pending' THEN
+        RAISE EXCEPTION 'approval only permitted while recovery request is pending'
+            USING ERRCODE = '23514';
+    END IF;
     IF creator_id = NEW.approver_administrator_id THEN
         RAISE EXCEPTION 'recovery requester cannot approve own request'
+            USING ERRCODE = '23514';
+    END IF;
+    IF target_id = NEW.approver_administrator_id THEN
+        RAISE EXCEPTION 'recovery target cannot approve own recovery request'
+            USING ERRCODE = '23514';
+    END IF;
+    SELECT a.status INTO approver_status
+      FROM udas.administrators a
+     WHERE a.tenant_id = NEW.tenant_id AND a.id = NEW.approver_administrator_id;
+    IF NOT FOUND OR approver_status <> 'active' THEN
+        RAISE EXCEPTION 'recovery approver must be an active same-tenant administrator'
             USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
@@ -421,6 +454,37 @@ ALTER FUNCTION udas.tg_token_policies_guard() OWNER TO udas_migrator;
 CREATE TRIGGER token_policies_guard
 BEFORE INSERT OR UPDATE OR DELETE ON udas.token_policies
 FOR EACH ROW EXECUTE FUNCTION udas.tg_token_policies_guard();
+
+CREATE FUNCTION udas.tg_policy_versions_scope_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas
+AS
+$$
+DECLARE
+    tp_scope text;
+    tp_app uuid;
+BEGIN
+    SELECT tp.scope_type, tp.application_id
+      INTO tp_scope, tp_app
+      FROM udas.token_policies tp
+     WHERE tp.tenant_id = NEW.tenant_id AND tp.id = NEW.policy_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'policy version requires same-tenant token policy'
+            USING ERRCODE = '23503';
+    END IF;
+    IF tp_scope IS DISTINCT FROM NEW.scope_type
+       OR tp_app IS DISTINCT FROM NEW.application_id THEN
+        RAISE EXCEPTION 'policy version scope_type/application_id must match parent token policy'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas.tg_policy_versions_scope_guard() OWNER TO udas_migrator;
+CREATE TRIGGER policy_versions_scope_guard
+BEFORE INSERT ON udas.policy_versions
+FOR EACH ROW EXECUTE FUNCTION udas.tg_policy_versions_scope_guard();
 
 CREATE TRIGGER policy_versions_append_only
 BEFORE UPDATE OR DELETE ON udas.policy_versions

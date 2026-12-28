@@ -10,6 +10,18 @@ REVOKE ALL ON SCHEMA udas FROM PUBLIC;
 REVOKE ALL ON SCHEMA udas_system FROM PUBLIC;
 REVOKE ALL ON SCHEMA udas_meta FROM PUBLIC;
 
+-- Temporary CREATE grants solely so udas_migrator can transfer ownership of
+-- reviewed SECURITY DEFINER functions to dedicated NOLOGIN owner roles.
+-- Revoked at the end of schema bootstrap in 80_grants.sql.
+GRANT CREATE ON SCHEMA udas TO
+    udas_auth_resolver_owner,
+    udas_gate_ops_owner,
+    udas_runtime_ops_owner,
+    udas_control_ops_owner,
+    udas_maintenance_owner;
+GRANT CREATE ON SCHEMA udas_system TO
+    udas_system_ops_owner;
+
 COMMENT ON SCHEMA udas IS 'Tenant-owned row data and tenant-callable helpers; forced RLS.';
 COMMENT ON SCHEMA udas_system IS 'Platform/global/system records; no tenant runtime or control access.';
 COMMENT ON SCHEMA udas_meta IS 'Migration metadata; migrator-only, no runtime access.';
@@ -154,7 +166,7 @@ SET search_path = pg_catalog
 AS
 $$
 SELECT current_user = p_role::name
-    OR pg_has_role(current_user, p_role::name, 'MEMBER'::text)
+    OR pg_has_role(current_user, p_role::name, 'USAGE'::text)
 $$;
 ALTER FUNCTION udas.actor_in_role(text) OWNER TO udas_migrator;
 

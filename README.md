@@ -2,7 +2,7 @@
 
 UDAS is a self-hosted, multi-tenant, bearer-first authentication system designed around a framework-independent Python cryptographic and policy core, PostgreSQL logical authority, provider-side HMAC key isolation (HashiCorp Vault Transit selected for M1, pending conformance), and an Independent Recovery Authority (IRA).
 
-> **Status notice:** UDAS is **NOT production-ready**. Only milestones M1.1–M1.4 are implemented within their documented in-memory prototype scope. M1.5 currently exists only as a drafted, unexecuted PostgreSQL schema freeze package. Vault, IRA, FastAPI runtime, Redis, application authentication, and recovery/restore integrations are not implemented or tested. Gate E is not authorized.
+> **Status notice:** UDAS is **NOT production-ready**. Milestones **M1.1–M1.4** are implemented within their documented in-memory prototype scope. The **M1.5** PostgreSQL schema layer (`18` SQL files) has been executed and validated against local **PostgreSQL 17.12** (`54/112` unique `doc 28` cases `PASS`, logical `pg_dump`/`pg_restore` drill `PASS`), but **overall M1.5 acceptance is still pending** (runtime API, outbox exporter, rotation scheduler, physical WAL/PITR, and owner-decision approvals remain incomplete). **M1.6** (Vault Transit and IRA integration) is not implemented. **23 historical security findings** remain open/unverified. **Gate E is not authorized.**
 
 ## Project Mission
 
@@ -31,9 +31,9 @@ See [Architecture Specification v2](docs/architecture/UDAS_ARCHITECTURE_SPECIFIC
 - **M1.2 (`src/udas/policy/`)** — Implemented (prototype scope): Global/Application/Credential policy validation, composition, eligibility evaluation, and issuance integration. Automatic interval-based rotation is not implemented (only `rotation_grace_seconds` exists in code).
 - **M1.3 (`src/udas/lifecycle/`)** — Implemented (prototype scope): immutable lifecycle models, `CredentialLifecycleService`, and `InMemoryCredentialRepository`. Events are returned in memory and are not durably persisted.
 - **M1.4 (`src/udas/verification/`)** — Implemented (prototype scope): `authenticate_bearer` pipeline composing M1.1–M1.3. No concurrency/distributed replay guarantee exists in memory.
-- **M1.5 (`docs/implementation/m1.5/schema/`)** — Schema drafted and source-level review-ready (17 SQL files, 48 tables, 47 forced-RLS tables, 18 roles, closed 20-event taxonomy). **Not executed against PostgreSQL.**
+- **M1.5 (`docs/implementation/m1.5/schema/`)** — PostgreSQL schema layer **implemented and validated against local PostgreSQL 17.12** (**18 SQL files**, 48 tables, 47 forced-RLS tables, 18 roles, 40 `SECURITY DEFINER` functions, closed 20-event taxonomy). All 18 migrations and `90_schema_postconditions.sql` pass cleanly, **54/112** unique `doc 28` cases pass live, independent review of live SQL fixes is recorded in [Report 36](docs/implementation/m1.5/36_POSTGRESQL_FIXES_INDEPENDENT_REVIEW.md), and a logical `pg_dump`/`pg_restore` drill passes (see [Report 35](docs/implementation/m1.5/35_POSTGRESQL_IMPLEMENTATION_AND_VALIDATION_REPORT.md) and [Report 37](docs/implementation/m1.5/37_M1_5_FINAL_ACCEPTANCE_READINESS_REPORT.md)). **Overall M1.5 acceptance remains pending** (runtime layer, physical WAL/PITR, and owner decisions in [doc 38](docs/implementation/m1.5/38_PENDING_OWNER_DECISIONS_PGR003_DEC11_13_14.md) are not yet completed).
 
-Not yet implemented: PostgreSQL migrations/runtime, HashiCorp Vault adapter, IRA service, FastAPI API plane, application authentication, Redis/limiter integration, automatic rotation worker/scheduler, backup/WAL/restore tooling, Developer Console, SDKs, TOTP/HOTP, and sessions.
+Not yet implemented: PostgreSQL migration runner/application runtime service, HashiCorp Vault adapter, IRA service, FastAPI API plane, application authentication, Redis/limiter integration, automatic rotation worker/scheduler, backup/WAL/restore tooling, Developer Console, SDKs, TOTP/HOTP, and sessions. (The 18 PostgreSQL schema migration SQL files are implemented and validated against local PostgreSQL 17.12.)
 
 ## Milestone Roadmap
 
@@ -46,8 +46,8 @@ See [23_DEVELOPMENT_ROADMAP.md](docs/architecture/23_DEVELOPMENT_ROADMAP.md) and
 | M1.2 | Policy & token design (`udas.policy`) | Implemented — prototype scope (auto-rotation interval not implemented) |
 | M1.3 | Credential lifecycle (`udas.lifecycle`) | Implemented — prototype scope (in-memory only) |
 | M1.4 | Verification engine (`udas.verification`) | Implemented — prototype scope (in-memory only) |
-| M1.5 | Backend, PostgreSQL schema, isolation | Schema drafted / review-ready; runtime & DB execution not implemented |
-| M1.6 | Security validation & acceptance testing | Not executed |
+| M1.5 | Backend, PostgreSQL schema, isolation | Schema layer `PASS` on PG 17.12 (18 SQL files, 54/112 `doc 28` IDs `PASS`, logical restore `PASS`); overall acceptance pending (runtime & physical WAL/PITR not completed) |
+| M1.6 | Vault Transit, IRA, security validation & acceptance | Not implemented / not executed |
 | Post-M1 | Console, SDKs, TOTP/HOTP, device auth, sessions | Future / deferred |
 
 ## Security and Governance Principles
@@ -65,7 +65,7 @@ See [23_DEVELOPMENT_ROADMAP.md](docs/architecture/23_DEVELOPMENT_ROADMAP.md) and
 - `docs/architecture/` — architecture specifications, requirements, roadmap, risk register, traceability.
 - `docs/adr/` — Architecture Decision Records (`ADR-001`–`ADR-021`) and [index](docs/adr/README.md).
 - `docs/decisions/` — Owner Decision Dossier, Register v2, dependency map, M1 configuration notes.
-- `docs/implementation/` — milestone preflights, reports, M1.5 contracts, blueprint, freeze docs, and `m1.5/schema/` (17 SQL files).
+- `docs/implementation/` — milestone preflights, reports, M1.5 contracts, blueprint, freeze docs, validation reports (`30`–`38`), and `m1.5/schema/` (18 SQL files).
 - `docs/security-remediation/` — versioned remediation plans (`v2.1`, `v2.2`) and independent security audits (`v1.1`, `v2`, `v2.1`, `v2.2`).
 - `docs/diagrams/` — Mermaid architecture and workflow diagrams.
 - `docs/PROJECT_STATUS.md` — factual snapshot of implementation, review, and blocker status.
@@ -93,6 +93,18 @@ PostgreSQL schema files under `docs/implementation/m1.5/schema/` are **not** exe
 
 - **Not production-ready.** No deployment, SLA, compliance, or external security assurance is claimed.
 - **In-memory prototype only:** M1.1–M1.4 have no durable persistence, distributed replay protection, or HTTP API surface.
-- **No live infrastructure validation:** No PostgreSQL, HashiCorp Vault, IRA, Redis, or backup/WAL/restore tests have been executed.
-- **Open governance items:** `ADR-012`–`ADR-021` remain `Proposed`; 23 historical security findings remain open/unverified; deployment-specific numeric configurations for DEC-11/13/14 are pending; Gate E is not authorized.
+- **No M1.5 runtime or M1.6 external-authority validation:** FastAPI/runtime/outbox-exporter/scheduler services, HashiCorp Vault Transit, Independent Recovery Authority, Redis, physical WAL/PITR, and isolated-cell drills have not been implemented or executed.
+- **Open governance items:** `ADR-012`–`ADR-021` remain `Proposed`; 23 historical security findings remain open/unverified; owner decisions in [doc 38](docs/implementation/m1.5/38_PENDING_OWNER_DECISIONS_PGR003_DEC11_13_14.md) (`PGR-003`, `DEC-11-01`, `DEC-13-01`, `DEC-14-01`) are pending; Gate E is not authorized.
 - **Shared-profile limitation (DEC-08):** Forced RLS does not contain arbitrary SQL from a compromised shared runtime/database identity.
+
+## License and Commercial Use
+
+UDAS is **proprietary, source-available software** — it is **NOT** open-source software and is **NOT** licensed under Apache 2.0.
+
+- **Public repository access:** Provided for **source inspection and evaluation only**.
+- **Organizational / commercial use & internal modification:** Require a **paid, one-time organizational license** granting perpetual internal usage rights (no recurring subscription under the standard license). Affiliates and subsidiaries are not automatically included.
+- **Prohibited without authorization:** Redistribution, resale, sublicensing, or providing UDAS as a hosted/third-party service.
+- **License documents:** See [LICENSE](LICENSE), [docs/legal/LICENSE_POLICY.md](docs/legal/LICENSE_POLICY.md), and [docs/legal/COMMERCIAL_LICENSE.md](docs/legal/COMMERCIAL_LICENSE.md) (**`DRAFT — SUBJECT TO LEGAL REVIEW`**).
+- **Requesting a license:** Contact the repository owner via GitHub ([sahasanchayan44-tech/udas](https://github.com/sahasanchayan44-tech/udas)).
+
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution restrictions and licensing requirements.

@@ -126,10 +126,10 @@ All 23 scenarios ROT-F-01 through ROT-F-23 are represented in the validation pla
 
 | Metric | Value |
 |---|---|
-| Total validation rows (doc 28) | 94 unique |
+| Total validation rows (doc 28) | 95 physical rows / 94 unique IDs (`RLS-05` appears in §4 and §18) |
 | `EXECUTED` | 0 |
-| `PROPOSED — NOT EXECUTED` | 89 |
-| `BLOCKED` | 6 (RLS-05/ISO-04 overlap counted once; DEC-11/13/14 config-blocked rows) |
+| `PROPOSED — NOT EXECUTED` | 92 physical rows (91 unique) |
+| `BLOCKED` | 3 (`DEC-11-01`, `DEC-13-01`, `DEC-14-01`) |
 | M1.1–M1.4 regression tests executed | 92 OK (pre-existing baseline, unchanged) |
 | M1.5 tests executed | 0 |
 | PostgreSQL execution environment | None available locally (`psql`, `pg_isready`, `pg_ctl`, `postgres`, `vault`, `psycopg`, `sqlalchemy`, `hvac`, `pglast`, `sqlparse`, `sqlglot` all missing) |

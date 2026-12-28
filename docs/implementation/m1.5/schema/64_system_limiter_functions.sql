@@ -139,6 +139,56 @@ REVOKE ALL ON FUNCTION udas_system.system_gate_s1_open(
     uuid, uuid, uuid, text, bytea, text, text, text, uuid, jsonb, jsonb
 ) FROM PUBLIC;
 
+CREATE FUNCTION udas_system.system_gate_s2_intent_receipt(
+    p_gate_id uuid,
+    p_ledger_id uuid,
+    p_record_seq bigint,
+    p_record_hash bytea,
+    p_checkpoint_seq bigint,
+    p_checkpoint_hash bytea,
+    p_receipt_canonical bytea,
+    p_intent_digest bytea
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, udas_system, udas
+AS
+$$
+DECLARE
+    v_event_type text;
+BEGIN
+    IF p_gate_id IS NULL OR p_ledger_id IS NULL OR p_record_seq IS NULL
+       OR p_record_hash IS NULL OR p_checkpoint_seq IS NULL OR p_checkpoint_hash IS NULL
+       OR p_receipt_canonical IS NULL OR p_intent_digest IS NULL THEN
+        RAISE EXCEPTION 'complete system S2 intent receipt is required' USING ERRCODE = '42501';
+    END IF;
+    IF p_record_seq <= 0 OR p_checkpoint_seq <= 0
+       OR octet_length(p_record_hash) <> 32 OR octet_length(p_checkpoint_hash) <> 32
+       OR octet_length(p_intent_digest) <> 32 OR octet_length(p_receipt_canonical) = 0 THEN
+        RAISE EXCEPTION 'system S2 intent receipt sequence/hash/digest invalid' USING ERRCODE = '23514';
+    END IF;
+    SELECT g.event_type INTO v_event_type
+      FROM udas_system.system_transition_gates g
+     WHERE g.gate_id = p_gate_id AND g.status = 'pending'
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'system S2 intent receipt requires pending gate' USING ERRCODE = '23514';
+    END IF;
+    PERFORM udas_system.assert_session_system_event_capable(v_event_type);
+    INSERT INTO udas_system.system_transition_gate_evidence (
+        gate_id, phase_kind, ledger_id, record_seq, record_hash,
+        checkpoint_seq, checkpoint_hash, receipt_canonical, evidence_digest, created_at
+    ) VALUES (
+        p_gate_id, 'intent_receipt', p_ledger_id, p_record_seq, p_record_hash,
+        p_checkpoint_seq, p_checkpoint_hash, p_receipt_canonical, p_intent_digest, clock_timestamp()
+    );
+END;
+$$;
+ALTER FUNCTION udas_system.system_gate_s2_intent_receipt(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea)
+    OWNER TO udas_system_ops_owner;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s2_intent_receipt(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+
 CREATE FUNCTION udas_system.system_gate_s3_state_committed(
     p_gate_id uuid,
     p_outbox_event_id uuid,
@@ -158,6 +208,9 @@ DECLARE
 BEGIN
     IF p_gate_id IS NULL OR p_outbox_event_id IS NULL OR p_pg_lsn IS NULL THEN
         RAISE EXCEPTION 'complete system S3 arguments are required' USING ERRCODE = '42501';
+    END IF;
+    IF p_pg_lsn <= '0/0'::pg_lsn OR p_pg_lsn > pg_current_wal_lsn() THEN
+        RAISE EXCEPTION 'system S3 pg_lsn out of valid WAL range' USING ERRCODE = '23514';
     END IF;
     SELECT g.event_id, g.event_type INTO v_gate_event_id, v_event_type
       FROM udas_system.system_transition_gates g
@@ -363,6 +416,7 @@ DECLARE
     v_allowed boolean;
     v_new numeric;
     v_retry numeric;
+    v_attempt integer;
 BEGIN
     IF p_bucket_kind IS NULL
        OR p_bucket_kind NOT IN ('pre_auth_global', 'pre_auth_source', 'pre_auth_route')
@@ -373,24 +427,30 @@ BEGIN
        OR p_ttl_seconds IS NULL OR p_ttl_seconds <= 0 THEN
         RAISE EXCEPTION 'global limiter bundle/config/cost invalid' USING ERRCODE = '22023';
     END IF;
-    INSERT INTO udas_limiter.global_buckets (
-        bucket_kind, bucket_key, token_count, capacity,
-        refill_tokens_per_second, updated_at, expires_at
-    ) VALUES (
-        p_bucket_kind, p_bucket_key, p_capacity, p_capacity,
-        p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
-    )
-    ON CONFLICT (bucket_kind, bucket_key) DO NOTHING;
+    FOR v_attempt IN 1..3 LOOP
+        INSERT INTO udas_limiter.global_buckets (
+            bucket_kind, bucket_key, token_count, capacity,
+            refill_tokens_per_second, updated_at, expires_at
+        ) VALUES (
+            p_bucket_kind, p_bucket_key, p_capacity, p_capacity,
+            p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
+        )
+        ON CONFLICT (bucket_kind, bucket_key) DO NOTHING;
 
-    SELECT b.token_count, b.updated_at, b.expires_at, b.capacity, b.refill_tokens_per_second
-      INTO v_tokens, v_updated, v_expires, v_capacity, v_refill
-      FROM udas_limiter.global_buckets b
-     WHERE b.bucket_kind = p_bucket_kind AND b.bucket_key = p_bucket_key
-     FOR UPDATE;
+        SELECT b.token_count, b.updated_at, b.expires_at, b.capacity, b.refill_tokens_per_second
+          INTO v_tokens, v_updated, v_expires, v_capacity, v_refill
+          FROM udas_limiter.global_buckets b
+         WHERE b.bucket_kind = p_bucket_kind AND b.bucket_key = p_bucket_key
+         FOR UPDATE;
+        EXIT WHEN FOUND;
+    END LOOP;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'global limiter bucket raced with cleanup' USING ERRCODE = '40001';
+    END IF;
     IF v_expires <= v_now THEN
         v_tokens := p_capacity;
     ELSE
-        v_tokens := LEAST(p_capacity, v_tokens + p_refill * EXTRACT(EPOCH FROM (v_now - v_updated)));
+        v_tokens := LEAST(p_capacity, v_tokens + p_refill_per_second * EXTRACT(EPOCH FROM (v_now - v_updated)));
     END IF;
     IF v_tokens >= p_cost THEN
         v_allowed := true;
@@ -399,7 +459,7 @@ BEGIN
     ELSE
         v_allowed := false;
         v_new := v_tokens;
-        v_retry := CASE WHEN p_refill > 0 THEN (p_cost - v_tokens) / p_refill ELSE NULL END;
+        v_retry := CASE WHEN p_refill_per_second > 0 THEN (p_cost - v_tokens) / p_refill_per_second ELSE NULL END;
     END IF;
     UPDATE udas_limiter.global_buckets b
        SET token_count = v_new,
@@ -438,6 +498,7 @@ DECLARE
     v_allowed boolean;
     v_new numeric;
     v_retry numeric;
+    v_attempt integer;
 BEGIN
     v_tenant := udas.current_tenant_uuid();
     IF v_tenant IS NULL OR p_application_id IS NULL OR p_trusted_source_ip IS NULL
@@ -447,21 +508,27 @@ BEGIN
        OR p_ttl_seconds IS NULL OR p_ttl_seconds <= 0 THEN
         RAISE EXCEPTION 'application/source limiter context/config/cost invalid' USING ERRCODE = '22023';
     END IF;
-    INSERT INTO udas_limiter.application_source_buckets (
-        tenant_id, application_id, trusted_source_ip, token_count, capacity,
-        refill_tokens_per_second, updated_at, expires_at
-    ) VALUES (
-        v_tenant, p_application_id, p_trusted_source_ip, p_capacity, p_capacity,
-        p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
-    )
-    ON CONFLICT (tenant_id, application_id, trusted_source_ip) DO NOTHING;
+    FOR v_attempt IN 1..3 LOOP
+        INSERT INTO udas_limiter.application_source_buckets (
+            tenant_id, application_id, trusted_source_ip, token_count, capacity,
+            refill_tokens_per_second, updated_at, expires_at
+        ) VALUES (
+            v_tenant, p_application_id, p_trusted_source_ip, p_capacity, p_capacity,
+            p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
+        )
+        ON CONFLICT (tenant_id, application_id, trusted_source_ip) DO NOTHING;
 
-    SELECT b.token_count, b.updated_at, b.expires_at
-      INTO v_tokens, v_updated, v_expires
-      FROM udas_limiter.application_source_buckets b
-     WHERE b.tenant_id = v_tenant AND b.application_id = p_application_id
-       AND b.trusted_source_ip = p_trusted_source_ip
-     FOR UPDATE;
+        SELECT b.token_count, b.updated_at, b.expires_at
+          INTO v_tokens, v_updated, v_expires
+          FROM udas_limiter.application_source_buckets b
+         WHERE b.tenant_id = v_tenant AND b.application_id = p_application_id
+           AND b.trusted_source_ip = p_trusted_source_ip
+         FOR UPDATE;
+        EXIT WHEN FOUND;
+    END LOOP;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'application/source limiter bucket raced with cleanup' USING ERRCODE = '40001';
+    END IF;
     IF v_expires <= v_now THEN
         v_tokens := p_capacity;
     ELSE
@@ -511,6 +578,7 @@ DECLARE
     v_allowed boolean;
     v_new numeric;
     v_retry numeric;
+    v_attempt integer;
 BEGIN
     v_tenant := udas.current_tenant_uuid();
     IF v_tenant IS NULL OR p_credential_public_id IS NULL
@@ -521,20 +589,26 @@ BEGIN
        OR p_ttl_seconds IS NULL OR p_ttl_seconds <= 0 THEN
         RAISE EXCEPTION 'credential limiter context/config/cost invalid' USING ERRCODE = '22023';
     END IF;
-    INSERT INTO udas_limiter.credential_buckets (
-        tenant_id, credential_public_id, token_count, capacity,
-        refill_tokens_per_second, updated_at, expires_at
-    ) VALUES (
-        v_tenant, p_credential_public_id, p_capacity, p_capacity,
-        p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
-    )
-    ON CONFLICT (tenant_id, credential_public_id) DO NOTHING;
+    FOR v_attempt IN 1..3 LOOP
+        INSERT INTO udas_limiter.credential_buckets (
+            tenant_id, credential_public_id, token_count, capacity,
+            refill_tokens_per_second, updated_at, expires_at
+        ) VALUES (
+            v_tenant, p_credential_public_id, p_capacity, p_capacity,
+            p_refill_per_second, v_now, v_now + make_interval(secs => p_ttl_seconds)
+        )
+        ON CONFLICT (tenant_id, credential_public_id) DO NOTHING;
 
-    SELECT b.token_count, b.updated_at, b.expires_at
-      INTO v_tokens, v_updated, v_expires
-      FROM udas_limiter.credential_buckets b
-     WHERE b.tenant_id = v_tenant AND b.credential_public_id = p_credential_public_id
-     FOR UPDATE;
+        SELECT b.token_count, b.updated_at, b.expires_at
+          INTO v_tokens, v_updated, v_expires
+          FROM udas_limiter.credential_buckets b
+         WHERE b.tenant_id = v_tenant AND b.credential_public_id = p_credential_public_id
+         FOR UPDATE;
+        EXIT WHEN FOUND;
+    END LOOP;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'credential limiter bucket raced with cleanup' USING ERRCODE = '40001';
+    END IF;
     IF v_expires <= v_now THEN
         v_tokens := p_capacity;
     ELSE
@@ -648,12 +722,14 @@ SET search_path = pg_catalog, udas_limiter
 AS
 $$
 DECLARE
+    v_tenant uuid;
     v_now timestamptz := clock_timestamp();
     v_total integer := 0;
     v_n integer;
 BEGIN
-    IF p_limit IS NULL OR p_limit <= 0 THEN
-        RAISE EXCEPTION 'positive cleanup limit is required' USING ERRCODE = '22023';
+    v_tenant := udas.current_tenant_uuid();
+    IF v_tenant IS NULL OR p_limit IS NULL OR p_limit <= 0 THEN
+        RAISE EXCEPTION 'tenant context and positive cleanup limit are required' USING ERRCODE = '42501';
     END IF;
     WITH doomed AS (
         SELECT bucket_kind, bucket_key FROM udas_limiter.global_buckets
@@ -669,7 +745,7 @@ BEGIN
     WITH doomed AS (
         SELECT tenant_id, application_id, trusted_source_ip
           FROM udas_limiter.application_source_buckets
-         WHERE expires_at <= v_now
+         WHERE tenant_id = v_tenant AND expires_at <= v_now
          ORDER BY expires_at LIMIT p_limit
          FOR UPDATE SKIP LOCKED
     )
@@ -682,7 +758,7 @@ BEGIN
     WITH doomed AS (
         SELECT tenant_id, credential_public_id
           FROM udas_limiter.credential_buckets
-         WHERE expires_at <= v_now
+         WHERE tenant_id = v_tenant AND expires_at <= v_now
          ORDER BY expires_at LIMIT p_limit
          FOR UPDATE SKIP LOCKED
     )

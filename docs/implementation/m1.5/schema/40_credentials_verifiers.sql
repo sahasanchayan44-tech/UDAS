@@ -26,6 +26,7 @@ CREATE TABLE udas.credentials (
     rotation_interval_override_seconds bigint NULL CHECK (rotation_interval_override_seconds IS NULL OR rotation_interval_override_seconds > 0),
     rotation_interval_seconds bigint NULL CHECK (rotation_interval_seconds IS NULL OR rotation_interval_seconds > 0),
     rotation_grace_seconds integer NOT NULL DEFAULT 0 CHECK (rotation_grace_seconds >= 0),
+    credential_rotation_grace_seconds integer NOT NULL DEFAULT 0 CHECK (credential_rotation_grace_seconds >= 0),
     rotation_anchor_at timestamptz NULL,
     next_rotation_at timestamptz NULL,
     rotation_grace_deadline_at timestamptz NULL,
@@ -115,7 +116,9 @@ CREATE TABLE udas.credentials (
 );
 ALTER TABLE udas.credentials OWNER TO udas_migrator;
 COMMENT ON COLUMN udas.credentials.rotation_grace_seconds IS
-    'Overlap grace seconds, not automatic rotation interval. Exact deadline is immutable rotation_grace_deadline_at.';
+    'DEC-08 key-rotation overlap grace seconds ONLY; distinct from automatic bearer credential rotation overlap (SSR-021).';
+COMMENT ON COLUMN udas.credentials.credential_rotation_grace_seconds IS
+    'Automatic bearer credential rotation overlap grace seconds; exact deadline is immutable rotation_grace_deadline_at (SSR-021).';
 COMMENT ON COLUMN udas.credentials.rotated_out IS
     'True when this credential was superseded by an approved rotation; terminal revocation/expiry cannot be reversed.';
 
@@ -144,7 +147,7 @@ DECLARE
     pv_app uuid;
     pv_auto_enabled boolean;
     pv_interval bigint;
-    pv_grace integer;
+    pv_cred_grace integer;
     policy_changed boolean;
     schedule_changed boolean;
     rotation_meta_changed boolean;
@@ -152,8 +155,8 @@ DECLARE
     effective_limit bigint;
 BEGIN
     SELECT pv.scope_type, pv.application_id, pv.automatic_rotation_enabled,
-           pv.rotation_interval_seconds, pv.rotation_grace_seconds
-      INTO pv_scope, pv_app, pv_auto_enabled, pv_interval, pv_grace
+           pv.rotation_interval_seconds, pv.credential_rotation_grace_seconds
+      INTO pv_scope, pv_app, pv_auto_enabled, pv_interval, pv_cred_grace
       FROM udas.policy_versions pv
      WHERE pv.tenant_id = NEW.tenant_id AND pv.id = NEW.policy_version_id;
     IF NOT FOUND
@@ -185,9 +188,9 @@ BEGIN
             RAISE EXCEPTION 'rotation schedule/deadline fields are set only on committed activation or reschedule'
                 USING ERRCODE = '23514';
         END IF;
-        IF pv_auto_enabled AND pv_grace IS NOT NULL
-           AND NEW.rotation_grace_seconds > pv_grace THEN
-            RAISE EXCEPTION 'credential rotation grace cannot exceed policy version grace'
+        IF pv_auto_enabled AND pv_cred_grace IS NOT NULL
+           AND NEW.credential_rotation_grace_seconds > pv_cred_grace THEN
+            RAISE EXCEPTION 'credential rotation grace cannot exceed policy version credential_rotation_grace_seconds'
                 USING ERRCODE = '23514';
         END IF;
         RETURN NEW;
@@ -204,6 +207,7 @@ BEGIN
            OR NEW.single_use IS DISTINCT FROM OLD.single_use
            OR NEW.max_uses IS DISTINCT FROM OLD.max_uses
            OR NEW.rotation_grace_seconds IS DISTINCT FROM OLD.rotation_grace_seconds
+           OR NEW.credential_rotation_grace_seconds IS DISTINCT FROM OLD.credential_rotation_grace_seconds
            OR (OLD.activated_at IS NOT NULL AND NEW.activated_at IS DISTINCT FROM OLD.activated_at)
            OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)
            OR (OLD.consumed_at IS NOT NULL AND NEW.consumed_at IS DISTINCT FROM OLD.consumed_at)
@@ -253,7 +257,7 @@ BEGIN
         IF NEW.rotation_interval_seconds IS NOT NULL THEN
             IF NOT pv_auto_enabled OR pv_interval IS NULL
                OR NEW.rotation_interval_seconds > pv_interval
-               OR (pv_grace IS NOT NULL AND NEW.rotation_grace_seconds > pv_grace)
+               OR (pv_cred_grace IS NOT NULL AND NEW.credential_rotation_grace_seconds > pv_cred_grace)
                OR (NEW.rotation_interval_override_seconds IS NOT NULL
                    AND NEW.rotation_interval_override_seconds > pv_interval) THEN
                 RAISE EXCEPTION 'credential rotation schedule/grace exceeds policy version bounds or rotation disabled'
@@ -534,6 +538,39 @@ CREATE TABLE udas.revocations (
         REFERENCES udas.credentials(tenant_id, credential_id) ON UPDATE RESTRICT ON DELETE RESTRICT
 );
 ALTER TABLE udas.revocations OWNER TO udas_migrator;
+
+CREATE FUNCTION udas.tg_revocations_insert_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas
+AS
+$$
+DECLARE
+    cred_status text;
+BEGIN
+    SELECT c.status INTO cred_status
+      FROM udas.credentials c
+     WHERE c.tenant_id = NEW.tenant_id
+       AND c.credential_id = NEW.credential_id;
+    IF NOT FOUND OR cred_status <> 'revoked' THEN
+        RAISE EXCEPTION 'revocation record requires same-tenant credential in revoked status'
+            USING ERRCODE = '23514';
+    END IF;
+    IF NOT (
+        udas.has_gate_for_credential(NEW.tenant_id, 'credential.revoke', NEW.credential_id)
+        OR udas.has_gate_for_credential(NEW.tenant_id, 'credential.rotate_activate', NEW.credential_id)
+    ) THEN
+        RAISE EXCEPTION 'revocation record requires active credential.revoke or credential.rotate_activate gate'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas.tg_revocations_insert_guard() OWNER TO udas_migrator;
+
+CREATE TRIGGER revocations_insert_guard
+BEFORE INSERT ON udas.revocations
+FOR EACH ROW EXECUTE FUNCTION udas.tg_revocations_insert_guard();
 
 CREATE TRIGGER revocations_append_only
 BEFORE UPDATE OR DELETE ON udas.revocations

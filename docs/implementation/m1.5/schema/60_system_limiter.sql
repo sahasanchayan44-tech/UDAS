@@ -90,7 +90,7 @@ CREATE TABLE udas_system.platform_administrator_recovery_requests (
     executed_at timestamptz NULL,
     CONSTRAINT platform_recovery_time_chk CHECK (
         expires_at > created_at
-        AND (decided_at IS NULL OR decided_at <= expires_at)
+        AND (decided_at IS NULL OR (decided_at >= created_at AND decided_at <= expires_at))
         AND (executed_at IS NULL OR (status = 'executed' AND executed_at >= created_at))
     )
 );
@@ -317,7 +317,7 @@ ALTER TABLE udas_system.system_audit_quarantine OWNER TO udas_migrator;
 
 CREATE TABLE udas_system.system_audit_legal_holds (
     id uuid PRIMARY KEY,
-    hold_scope text NOT NULL CHECK (hold_scope IN ('tenant', 'event_class')),
+    hold_scope text NOT NULL CHECK (hold_scope IN ('system', 'event_class')),
     event_class text NULL CHECK (event_class IS NULL OR event_class IN ('A', 'B', 'C', 'D', 'E')),
     status text NOT NULL CHECK (status IN ('active', 'released')),
     reason_ref text NOT NULL CHECK (char_length(reason_ref) BETWEEN 1 AND 256),
@@ -327,7 +327,7 @@ CREATE TABLE udas_system.system_audit_legal_holds (
     released_at timestamptz NULL,
     CONSTRAINT system_holds_shape_chk CHECK (
         (hold_scope = 'event_class' AND event_class IS NOT NULL)
-        OR (hold_scope = 'tenant' AND event_class IS NULL)
+        OR (hold_scope = 'system' AND event_class IS NULL)
     ),
     CONSTRAINT system_holds_status_chk CHECK (
         (status = 'active' AND released_by IS NULL AND released_at IS NULL)
@@ -339,8 +339,14 @@ ALTER TABLE udas_system.system_audit_legal_holds OWNER TO udas_migrator;
 
 -- DEC-11 dedicated PostgreSQL limiter store. Numeric capacity/refill values are
 -- supplied by deployment configuration at call time; none are defaulted here.
+-- SSR-024 trade-off: application_source_buckets and credential_buckets carry
+-- FKs to udas.tenants/applications/credentials, which acquire FOR KEY SHARE
+-- locks on new-bucket inserts and reject unknown public IDs. Pre-auth traffic
+-- MUST pass ingress/Redis/global_buckets limits before reaching these tables.
 CREATE SCHEMA udas_limiter AUTHORIZATION udas_migrator;
 REVOKE ALL ON SCHEMA udas_limiter FROM PUBLIC;
+-- Temporary CREATE solely for ALTER FUNCTION ... OWNER TO udas_limiter_owner; revoked in 80_grants.sql.
+GRANT CREATE ON SCHEMA udas_limiter TO udas_limiter_owner;
 
 CREATE TABLE udas_limiter.global_buckets (
     bucket_kind text NOT NULL CHECK (bucket_kind IN ('pre_auth_global', 'pre_auth_source', 'pre_auth_route')),

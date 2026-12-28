@@ -136,7 +136,7 @@ If an authorized Docker daemon/context is made available, the Docker CLI can run
 ```bash
 docker run --name udas-pg16-m15 \
   --env POSTGRES_USER=udas_test \
-  --env POSTGRES_PASSWORD=udas_test_local_only \
+  --env POSTGRES_PASSWORD=<password> \
   --env POSTGRES_DB=udas_test \
   --publish 127.0.0.1:5432:5432 \
   --detach postgres:16
@@ -158,7 +158,7 @@ python -c 'import psycopg; print(psycopg.__version__)'
 After a migration and integration-test harness exist, a connection smoke test can be run with:
 
 ```bash
-export UDAS_TEST_DATABASE_URL='postgresql://udas_test:udas_test_local_only@127.0.0.1:5432/udas_test'
+export UDAS_TEST_DATABASE_URL='postgresql://<username>:<password>@<host>:<port>/<database>'
 python -c 'import os, psycopg; c=psycopg.connect(os.environ["UDAS_TEST_DATABASE_URL"]); print(c.execute("SELECT current_database(), current_user").fetchone()); c.close()'
 ```
 

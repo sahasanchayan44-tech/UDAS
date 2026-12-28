@@ -261,9 +261,9 @@ BEGIN
           FROM udas.transition_gate_evidence e
          WHERE e.tenant_id = NEW.tenant_id
            AND e.gate_id = NEW.gate_id
-           AND e.phase_kind = 'state_committed';
-        IF evidence_count <> 1 THEN
-            RAISE EXCEPTION 'state_committed requires state_committed evidence row'
+           AND e.phase_kind IN ('intent_receipt', 'state_committed');
+        IF evidence_count <> 2 THEN
+            RAISE EXCEPTION 'state_committed requires both intent_receipt (S2) and state_committed (S3) evidence rows'
                 USING ERRCODE = '23514';
         END IF;
         IF NEW.state_committed_at IS NULL OR NEW.state_committed_at < OLD.created_at THEN
@@ -289,9 +289,9 @@ BEGIN
           FROM udas.transition_gate_evidence e
          WHERE e.tenant_id = NEW.tenant_id
            AND e.gate_id = NEW.gate_id
-           AND e.phase_kind IN ('state_committed', 'association_receipt', 'finalization');
-        IF evidence_count <> 3 THEN
-            RAISE EXCEPTION 'finalized gate requires state_committed, association_receipt, and finalization evidence'
+           AND e.phase_kind IN ('intent_receipt', 'state_committed', 'association_receipt', 'finalization');
+        IF evidence_count <> 4 THEN
+            RAISE EXCEPTION 'finalized gate requires intent_receipt, state_committed, association_receipt, and finalization evidence'
                 USING ERRCODE = '23514';
         END IF;
         IF NEW.finalized_at IS NULL OR NEW.finalized_at < OLD.state_committed_at THEN
@@ -471,6 +471,15 @@ BEGIN
     END IF;
 
     IF NEW.phase_kind = 'state_committed' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM udas.transition_gate_evidence e
+             WHERE e.tenant_id = NEW.tenant_id
+               AND e.gate_id = NEW.gate_id
+               AND e.phase_kind = 'intent_receipt'
+        ) THEN
+            RAISE EXCEPTION 'state_committed (S3) requires prior intent_receipt (S2) evidence'
+                USING ERRCODE = '23514';
+        END IF;
         IF NEW.outbox_event_id IS DISTINCT FROM gate_event_id THEN
             RAISE EXCEPTION 'state_committed outbox event must equal gate event_id'
                 USING ERRCODE = '23514';
@@ -484,6 +493,20 @@ BEGIN
         END IF;
         IF NEW.pg_txid IS DISTINCT FROM pg_current_xact_id() THEN
             RAISE EXCEPTION 'state_committed pg_txid must equal current transaction id'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+
+    IF NEW.phase_kind = 'association_receipt' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM udas.transition_gate_evidence e
+             WHERE e.tenant_id = NEW.tenant_id
+               AND e.gate_id = NEW.gate_id
+               AND e.phase_kind = 'intent_receipt'
+               AND e.ledger_id = NEW.ledger_id
+               AND e.record_seq <= NEW.record_seq
+        ) THEN
+            RAISE EXCEPTION 'association_receipt (S4) must match S2 intent_receipt ledger_id with monotonic record_seq'
                 USING ERRCODE = '23514';
         END IF;
     END IF;
@@ -633,14 +656,14 @@ DECLARE
     old_status text;
     old_single boolean;
     old_expiry timestamptz;
-    old_rotation_grace integer;
+    old_cred_rotation_grace integer;
     binding_event_type text;
     binding_event_id uuid;
     binding_gate_id uuid;
     pv_scope text;
     pv_app uuid;
     pv_interval bigint;
-    pv_grace integer;
+    pv_cred_grace integer;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'rotation workflows cannot be deleted'
@@ -652,8 +675,8 @@ BEGIN
             RAISE EXCEPTION 'rotation workflow must start requested'
                 USING ERRCODE = '23514';
         END IF;
-        SELECT c.status, c.rotation_grace_seconds, c.single_use, c.expires_at
-          INTO old_status, old_rotation_grace, old_single, old_expiry
+        SELECT c.status, c.credential_rotation_grace_seconds, c.single_use, c.expires_at
+          INTO old_status, old_cred_rotation_grace, old_single, old_expiry
           FROM udas.credentials c
          WHERE c.tenant_id = NEW.tenant_id
            AND c.application_id = NEW.application_id
@@ -676,8 +699,8 @@ BEGIN
             RAISE EXCEPTION 'single-use credential rotation must be zero overlap'
                 USING ERRCODE = '23514';
         END IF;
-        IF NEW.effective_grace_seconds > old_rotation_grace THEN
-            RAISE EXCEPTION 'rotation grace cannot exceed credential effective grace'
+        IF NEW.effective_grace_seconds > old_cred_rotation_grace THEN
+            RAISE EXCEPTION 'rotation grace cannot exceed credential_rotation_grace_seconds'
                 USING ERRCODE = '23514';
         END IF;
 
@@ -691,14 +714,14 @@ BEGIN
                 USING ERRCODE = '23514';
         END IF;
 
-        SELECT pv.scope_type, pv.application_id, pv.rotation_interval_seconds, pv.rotation_grace_seconds
-          INTO pv_scope, pv_app, pv_interval, pv_grace
+        SELECT pv.scope_type, pv.application_id, pv.rotation_interval_seconds, pv.credential_rotation_grace_seconds
+          INTO pv_scope, pv_app, pv_interval, pv_cred_grace
           FROM udas.policy_versions pv
          WHERE pv.tenant_id = NEW.tenant_id AND pv.id = NEW.policy_version_id;
         IF NOT FOUND OR pv_scope <> 'application' OR pv_app IS DISTINCT FROM NEW.application_id
            OR pv_interval IS NULL OR pv_interval <= 0
            OR NEW.effective_interval_seconds > pv_interval
-           OR NEW.effective_grace_seconds > COALESCE(pv_grace, 0) THEN
+           OR NEW.effective_grace_seconds > COALESCE(pv_cred_grace, 0) THEN
             RAISE EXCEPTION 'rotation workflow policy snapshot/interval/grace invalid for application'
                 USING ERRCODE = '23514';
         END IF;
@@ -757,6 +780,28 @@ BEGIN
             NULL;
         ELSIF NEW.rotation_mode = 'grace' AND NEW.workflow_state = 'completed' THEN
             RAISE EXCEPTION 'grace-mode activation finalization must enter active_grace before completion'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+
+    IF NEW.workflow_state IN ('replacement_created', 'issuance_completed') THEN
+        IF NOT udas.has_gate_for_credential(NEW.tenant_id, 'credential.rotate_issue', OLD.old_credential_id) THEN
+            RAISE EXCEPTION 'rotation workflow state % requires credential.rotate_issue gate', NEW.workflow_state
+                USING ERRCODE = '23514';
+        END IF;
+    ELSIF NEW.workflow_state IN ('activation_pending', 'activation_committed') THEN
+        IF NOT udas.has_gate_for_credential(NEW.tenant_id, 'credential.rotate_activate', OLD.old_credential_id) THEN
+            RAISE EXCEPTION 'rotation workflow state % requires credential.rotate_activate gate', NEW.workflow_state
+                USING ERRCODE = '23514';
+        END IF;
+    ELSIF NEW.workflow_state = 'active_grace' THEN
+        IF NOT udas.has_gate_for_credential(NEW.tenant_id, 'credential.rotate_activate', OLD.old_credential_id, ARRAY['pending', 'state_committed', 'finalized']) THEN
+            RAISE EXCEPTION 'rotation workflow active_grace requires credential.rotate_activate gate'
+                USING ERRCODE = '23514';
+        END IF;
+    ELSIF OLD.workflow_state = 'active_grace' AND NEW.workflow_state = 'completed' THEN
+        IF NOT udas.has_gate_for_credential(NEW.tenant_id, 'credential.rotation_grace_expire', OLD.old_credential_id, ARRAY['pending', 'state_committed', 'finalized']) THEN
+            RAISE EXCEPTION 'rotation workflow grace completion requires credential.rotation_grace_expire gate'
                 USING ERRCODE = '23514';
         END IF;
     END IF;
@@ -910,8 +955,8 @@ BEGIN
             RAISE EXCEPTION 'activated_at must be a real DB clock instant at/after relation creation'
                 USING ERRCODE = '23514';
         END IF;
-        IF old_status IS DISTINCT FROM 'active' THEN
-            RAISE EXCEPTION 'activation requires old credential active at S3'
+        IF NEW.disposition = 'active_grace' AND old_status IS DISTINCT FROM 'active' THEN
+            RAISE EXCEPTION 'grace activation requires old credential active at S3'
                 USING ERRCODE = '23514';
         END IF;
         IF repl_status IS DISTINCT FROM 'active' THEN
@@ -968,6 +1013,71 @@ ALTER FUNCTION udas.tg_credential_replacement_relations_guard() OWNER TO udas_mi
 CREATE TRIGGER credential_replacement_relations_guard
 BEFORE INSERT OR UPDATE OR DELETE ON udas.credential_replacement_relations
 FOR EACH ROW EXECUTE FUNCTION udas.tg_credential_replacement_relations_guard();
+
+-- Deferred commit-time check for zero-overlap & grace S3 post-state invariants (SSR-003).
+-- Allows atomic S3 statements in either order while rejecting invalid committed state.
+CREATE FUNCTION udas.tg_credential_replacement_s3_postcheck()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas
+AS
+$$
+DECLARE
+    old_status text;
+    old_reason text;
+    old_rotated_out boolean;
+    old_grace_deadline timestamptz;
+    repl_status text;
+BEGIN
+    IF NEW.disposition = 'zero_overlap_pending' THEN
+        SELECT c.status, c.terminal_reason_code, c.rotated_out
+          INTO old_status, old_reason, old_rotated_out
+          FROM udas.credentials c
+         WHERE c.tenant_id = NEW.tenant_id
+           AND c.application_id = NEW.application_id
+           AND c.credential_id = NEW.old_credential_id;
+        SELECT c.status INTO repl_status
+          FROM udas.credentials c
+         WHERE c.tenant_id = NEW.tenant_id
+           AND c.application_id = NEW.application_id
+           AND c.credential_id = NEW.replacement_credential_id;
+        IF old_status IS DISTINCT FROM 'revoked'
+           OR old_reason IS DISTINCT FROM 'rotation_superseded'
+           OR NOT COALESCE(old_rotated_out, false)
+           OR repl_status IS DISTINCT FROM 'active' THEN
+            RAISE EXCEPTION 'zero_overlap S3 commit requires old revoked(rotation_superseded, rotated_out=true) and replacement active'
+                USING ERRCODE = '23514';
+        END IF;
+    ELSIF NEW.disposition = 'active_grace' THEN
+        SELECT c.status, c.rotation_grace_deadline_at
+          INTO old_status, old_grace_deadline
+          FROM udas.credentials c
+         WHERE c.tenant_id = NEW.tenant_id
+           AND c.application_id = NEW.application_id
+           AND c.credential_id = NEW.old_credential_id;
+        SELECT c.status INTO repl_status
+          FROM udas.credentials c
+         WHERE c.tenant_id = NEW.tenant_id
+           AND c.application_id = NEW.application_id
+           AND c.credential_id = NEW.replacement_credential_id;
+        IF old_status IS DISTINCT FROM 'active'
+           OR old_grace_deadline IS DISTINCT FROM NEW.grace_deadline_at
+           OR repl_status IS DISTINCT FROM 'active' THEN
+            RAISE EXCEPTION 'grace S3 commit requires both active with matching immutable grace_deadline_at'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION udas.tg_credential_replacement_s3_postcheck() OWNER TO udas_migrator;
+
+CREATE CONSTRAINT TRIGGER credential_replacement_relations_s3_postcheck
+AFTER UPDATE ON udas.credential_replacement_relations
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+WHEN (NEW.disposition IN ('zero_overlap_pending', 'active_grace'))
+EXECUTE FUNCTION udas.tg_credential_replacement_s3_postcheck();
 
 CREATE FUNCTION udas.tg_rotation_transition_events_guard()
 RETURNS trigger

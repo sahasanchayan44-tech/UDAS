@@ -278,9 +278,9 @@ BEGIN
     END IF;
     IF OLD.status = 'pending' AND NEW.status = 'state_committed' THEN
         SELECT count(*) INTO evidence_count FROM udas_system.system_transition_gate_evidence e
-         WHERE e.gate_id = NEW.gate_id AND e.phase_kind = 'state_committed';
-        IF evidence_count <> 1 OR NEW.state_committed_at IS NULL THEN
-            RAISE EXCEPTION 'system state_committed requires evidence and timestamp'
+         WHERE e.gate_id = NEW.gate_id AND e.phase_kind IN ('intent_receipt', 'state_committed');
+        IF evidence_count <> 2 OR NEW.state_committed_at IS NULL THEN
+            RAISE EXCEPTION 'system state_committed requires intent_receipt (S2), state_committed (S3) evidence and timestamp'
                 USING ERRCODE = '23514';
         END IF;
     ELSIF OLD.status = 'pending' AND NEW.status = 'aborted' THEN
@@ -293,10 +293,10 @@ BEGIN
     ELSIF OLD.status = 'state_committed' AND NEW.status = 'finalized' THEN
         SELECT count(*) INTO evidence_count FROM udas_system.system_transition_gate_evidence e
          WHERE e.gate_id = NEW.gate_id
-           AND e.phase_kind IN ('state_committed', 'association_receipt', 'finalization');
-        IF evidence_count <> 3 OR NEW.finalized_at IS NULL
+           AND e.phase_kind IN ('intent_receipt', 'state_committed', 'association_receipt', 'finalization');
+        IF evidence_count <> 4 OR NEW.finalized_at IS NULL
            OR NEW.finalized_at < OLD.state_committed_at THEN
-            RAISE EXCEPTION 'system finalize requires full evidence and monotonic timestamp'
+            RAISE EXCEPTION 'system finalize requires full S2-S5 evidence and monotonic timestamp'
                 USING ERRCODE = '23514';
         END IF;
     ELSE
@@ -406,6 +406,13 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
     IF NEW.phase_kind = 'state_committed' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM udas_system.system_transition_gate_evidence e
+             WHERE e.gate_id = NEW.gate_id AND e.phase_kind = 'intent_receipt'
+        ) THEN
+            RAISE EXCEPTION 'system state_committed (S3) requires prior intent_receipt (S2)'
+                USING ERRCODE = '23514';
+        END IF;
         IF NEW.outbox_event_id IS DISTINCT FROM gate_event_id THEN
             RAISE EXCEPTION 'system state_committed outbox event must match gate event'
                 USING ERRCODE = '23514';
@@ -418,6 +425,18 @@ BEGIN
         END IF;
         IF NEW.pg_txid IS DISTINCT FROM pg_current_xact_id() THEN
             RAISE EXCEPTION 'system state_committed pg_txid must equal current transaction'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+    IF NEW.phase_kind = 'association_receipt' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM udas_system.system_transition_gate_evidence e
+             WHERE e.gate_id = NEW.gate_id
+               AND e.phase_kind = 'intent_receipt'
+               AND e.ledger_id = NEW.ledger_id
+               AND e.record_seq <= NEW.record_seq
+        ) THEN
+            RAISE EXCEPTION 'system association_receipt (S4) must match S2 intent_receipt ledger_id with monotonic record_seq'
                 USING ERRCODE = '23514';
         END IF;
     END IF;
@@ -536,6 +555,247 @@ ALTER FUNCTION udas_system.tg_platform_admin_guard() OWNER TO udas_migrator;
 CREATE TRIGGER platform_administrators_guard
 BEFORE INSERT OR UPDATE OR DELETE ON udas_system.platform_administrators
 FOR EACH ROW EXECUTE FUNCTION udas_system.tg_platform_admin_guard();
+
+-- Platform administrator sub-table guard triggers (SSR-009 / SSR-010)
+CREATE FUNCTION udas_system.tg_platform_admin_webauthn_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas_system
+AS
+$$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'platform administrator WebAuthn credentials cannot be deleted'
+            USING ERRCODE = '55000';
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'active' OR NEW.revoked_at IS NOT NULL THEN
+            RAISE EXCEPTION 'platform WebAuthn credential must insert active without revoked_at'
+                USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW.admin_id IS DISTINCT FROM OLD.admin_id
+       OR NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.credential_id IS DISTINCT FROM OLD.credential_id
+       OR NEW.public_key_cose IS DISTINCT FROM OLD.public_key_cose
+       OR NEW.aaguid IS DISTINCT FROM OLD.aaguid
+       OR NEW.transports IS DISTINCT FROM OLD.transports
+       OR NEW.user_verification_required IS DISTINCT FROM OLD.user_verification_required
+       OR NEW.backup_eligible IS DISTINCT FROM OLD.backup_eligible
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'platform WebAuthn credential identity/public-key metadata is immutable'
+            USING ERRCODE = '55000';
+    END IF;
+    IF NEW.sign_count < OLD.sign_count THEN
+        RAISE EXCEPTION 'platform WebAuthn sign_count cannot decrease'
+            USING ERRCODE = '23514';
+    END IF;
+    IF OLD.status = 'revoked' AND NEW.status <> 'revoked' THEN
+        RAISE EXCEPTION 'revoked platform WebAuthn credential cannot be restored'
+            USING ERRCODE = '55000';
+    END IF;
+    IF OLD.status = 'active' AND NEW.status <> 'active' THEN
+        IF NEW.status <> 'revoked' OR NEW.revoked_at IS NULL THEN
+            RAISE EXCEPTION 'platform WebAuthn credential may only transition active -> revoked'
+                USING ERRCODE = '55000';
+        END IF;
+    END IF;
+    IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN
+        RAISE EXCEPTION 'platform WebAuthn revoked_at is immutable once set'
+            USING ERRCODE = '55000';
+    END IF;
+    IF OLD.last_used_at IS NOT NULL AND (NEW.last_used_at IS NULL OR NEW.last_used_at < OLD.last_used_at) THEN
+        RAISE EXCEPTION 'platform WebAuthn last_used_at must be monotonic'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas_system.tg_platform_admin_webauthn_guard() OWNER TO udas_migrator;
+CREATE TRIGGER platform_admin_webauthn_guard
+BEFORE INSERT OR UPDATE OR DELETE ON udas_system.platform_administrator_webauthn_credentials
+FOR EACH ROW EXECUTE FUNCTION udas_system.tg_platform_admin_webauthn_guard();
+
+CREATE FUNCTION udas_system.tg_platform_admin_sessions_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas_system
+AS
+$$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'platform administrator sessions cannot be deleted'
+            USING ERRCODE = '55000';
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'active' OR NEW.revoked_at IS NOT NULL THEN
+            RAISE EXCEPTION 'platform administrator session must insert active with no revoked_at'
+                USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW.admin_id IS DISTINCT FROM OLD.admin_id
+       OR NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.webauthn_credential_id IS DISTINCT FROM OLD.webauthn_credential_id
+       OR NEW.session_token_hash IS DISTINCT FROM OLD.session_token_hash
+       OR NEW.csrf_token_hash IS DISTINCT FROM OLD.csrf_token_hash
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.idle_expires_at IS DISTINCT FROM OLD.idle_expires_at
+       OR NEW.absolute_expires_at IS DISTINCT FROM OLD.absolute_expires_at THEN
+        RAISE EXCEPTION 'platform administrator session identity/hash/expiry is immutable'
+            USING ERRCODE = '55000';
+    END IF;
+    IF NEW.last_seen_at < OLD.last_seen_at THEN
+        RAISE EXCEPTION 'platform administrator session last_seen_at cannot move backward'
+            USING ERRCODE = '23514';
+    END IF;
+    IF OLD.step_up_at IS NOT NULL AND (NEW.step_up_at IS NULL OR NEW.step_up_at < OLD.step_up_at) THEN
+        RAISE EXCEPTION 'platform administrator step_up_at cannot be cleared or moved backward'
+            USING ERRCODE = '23514';
+    END IF;
+    IF OLD.status <> 'active' AND NEW.status <> OLD.status THEN
+        RAISE EXCEPTION 'terminal platform administrator session cannot transition'
+            USING ERRCODE = '55000';
+    END IF;
+    IF OLD.status = 'active' AND NEW.status <> 'active' THEN
+        IF NEW.status NOT IN ('revoked', 'expired') OR NEW.revoked_at IS NULL THEN
+            RAISE EXCEPTION 'platform session terminalization requires revoked/expired and revoked_at'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+    IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN
+        RAISE EXCEPTION 'platform administrator session revoked_at is immutable'
+            USING ERRCODE = '55000';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas_system.tg_platform_admin_sessions_guard() OWNER TO udas_migrator;
+CREATE TRIGGER platform_admin_sessions_guard
+BEFORE INSERT OR UPDATE OR DELETE ON udas_system.platform_administrator_sessions
+FOR EACH ROW EXECUTE FUNCTION udas_system.tg_platform_admin_sessions_guard();
+
+CREATE FUNCTION udas_system.tg_platform_admin_recovery_requests_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas_system
+AS
+$$
+DECLARE
+    approve_count integer;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'platform administrator recovery requests cannot be deleted'
+            USING ERRCODE = '55000';
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.status <> 'pending' OR NEW.decided_at IS NOT NULL OR NEW.executed_at IS NOT NULL THEN
+            RAISE EXCEPTION 'platform recovery request must insert pending'
+                USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.target_admin_id IS DISTINCT FROM OLD.target_admin_id
+       OR NEW.created_by_admin_id IS DISTINCT FROM OLD.created_by_admin_id
+       OR NEW.request_kind IS DISTINCT FROM OLD.request_kind
+       OR NEW.required_approvals IS DISTINCT FROM OLD.required_approvals
+       OR NEW.reason_code IS DISTINCT FROM OLD.reason_code
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN
+        RAISE EXCEPTION 'platform recovery request identity/basis/expiry is immutable'
+            USING ERRCODE = '55000';
+    END IF;
+    IF OLD.status IN ('rejected', 'executed', 'expired') AND NEW.status <> OLD.status THEN
+        RAISE EXCEPTION 'terminal platform recovery request cannot transition'
+            USING ERRCODE = '55000';
+    END IF;
+    IF NEW.status <> OLD.status THEN
+        IF NOT (
+            (OLD.status = 'pending' AND NEW.status IN ('approved', 'rejected', 'expired'))
+            OR (OLD.status = 'approved' AND NEW.status IN ('executed', 'expired'))
+        ) THEN
+            RAISE EXCEPTION 'illegal platform recovery request transition % -> %', OLD.status, NEW.status
+                USING ERRCODE = '55000';
+        END IF;
+        IF NEW.status IN ('approved', 'rejected') AND NEW.decided_at IS NULL THEN
+            RAISE EXCEPTION 'approved/rejected platform recovery request requires decided_at'
+                USING ERRCODE = '23514';
+        END IF;
+        IF OLD.status = 'pending' AND NEW.status = 'approved' THEN
+            SELECT count(DISTINCT a.approver_admin_id) INTO approve_count
+              FROM udas_system.platform_administrator_recovery_approvals a
+             WHERE a.request_id = NEW.id AND a.decision = 'approve';
+            IF approve_count < NEW.required_approvals THEN
+                RAISE EXCEPTION 'platform recovery request requires % distinct approvals (found %)',
+                    NEW.required_approvals, approve_count
+                    USING ERRCODE = '23514';
+            END IF;
+        END IF;
+        IF NEW.status = 'executed' AND NEW.executed_at IS NULL THEN
+            RAISE EXCEPTION 'executed platform recovery request requires executed_at'
+                USING ERRCODE = '23514';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas_system.tg_platform_admin_recovery_requests_guard() OWNER TO udas_migrator;
+CREATE TRIGGER platform_admin_recovery_requests_guard
+BEFORE INSERT OR UPDATE OR DELETE ON udas_system.platform_administrator_recovery_requests
+FOR EACH ROW EXECUTE FUNCTION udas_system.tg_platform_admin_recovery_requests_guard();
+
+CREATE FUNCTION udas_system.tg_platform_admin_recovery_approvals_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, udas_system
+AS
+$$
+DECLARE
+    creator_id uuid;
+    target_id uuid;
+    req_status text;
+    approver_status text;
+BEGIN
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+        RAISE EXCEPTION 'platform administrator recovery approvals are append-only'
+            USING ERRCODE = '55000';
+    END IF;
+    SELECT r.created_by_admin_id, r.target_admin_id, r.status
+      INTO creator_id, target_id, req_status
+      FROM udas_system.platform_administrator_recovery_requests r
+     WHERE r.id = NEW.request_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'platform approval requires existing recovery request'
+            USING ERRCODE = '23503';
+    END IF;
+    IF req_status <> 'pending' THEN
+        RAISE EXCEPTION 'platform approval only permitted while recovery request is pending'
+            USING ERRCODE = '23514';
+    END IF;
+    IF creator_id = NEW.approver_admin_id THEN
+        RAISE EXCEPTION 'platform recovery requester cannot approve own request'
+            USING ERRCODE = '23514';
+    END IF;
+    IF target_id = NEW.approver_admin_id THEN
+        RAISE EXCEPTION 'platform recovery target cannot approve own recovery request'
+            USING ERRCODE = '23514';
+    END IF;
+    SELECT a.status INTO approver_status
+      FROM udas_system.platform_administrators a
+     WHERE a.admin_id = NEW.approver_admin_id;
+    IF NOT FOUND OR approver_status <> 'active' THEN
+        RAISE EXCEPTION 'platform recovery approver must be an active platform administrator'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+ALTER FUNCTION udas_system.tg_platform_admin_recovery_approvals_guard() OWNER TO udas_migrator;
+CREATE TRIGGER platform_admin_recovery_approvals_guard
+BEFORE INSERT OR UPDATE OR DELETE ON udas_system.platform_administrator_recovery_approvals
+FOR EACH ROW EXECUTE FUNCTION udas_system.tg_platform_admin_recovery_approvals_guard();
 
 CREATE FUNCTION udas_limiter.tg_circuit_guard()
 RETURNS trigger

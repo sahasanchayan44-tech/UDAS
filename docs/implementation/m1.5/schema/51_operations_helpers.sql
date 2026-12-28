@@ -8,28 +8,50 @@ CREATE FUNCTION udas.has_gate_for_credential(
     p_tenant_id uuid,
     p_event_type text,
     p_credential_id uuid,
-    p_statuses text[] DEFAULT ARRAY['pending', 'state_committed']
+    p_statuses text[] DEFAULT ARRAY['pending', 'state_committed'],
+    p_gate_id uuid DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE sql
 STABLE
-STRICT
 SET search_path = pg_catalog, udas
 AS
 $$
-SELECT EXISTS (
-    SELECT 1
-      FROM udas.transition_gates g
-      JOIN udas.transition_gate_targets t
-        ON t.tenant_id = g.tenant_id AND t.gate_id = g.gate_id
-     WHERE g.tenant_id = p_tenant_id
-       AND g.event_type = p_event_type
-       AND g.status = ANY (p_statuses)
-       AND t.target_type = 'credential'
-       AND t.target_id = p_credential_id
-);
+SELECT CASE
+    WHEN p_tenant_id IS NULL OR p_event_type IS NULL OR p_credential_id IS NULL OR p_statuses IS NULL
+        THEN false
+    ELSE EXISTS (
+        SELECT 1
+          FROM udas.transition_gates g
+          JOIN udas.transition_gate_targets t
+            ON t.tenant_id = g.tenant_id AND t.gate_id = g.gate_id
+         WHERE g.tenant_id = p_tenant_id
+           AND g.event_type = p_event_type
+           AND g.status = ANY (p_statuses)
+           AND t.target_type = 'credential'
+           AND t.target_id = p_credential_id
+           AND (
+               COALESCE(
+                   p_gate_id,
+                   CASE
+                       WHEN current_setting('app.current_gate_id', true) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                           THEN current_setting('app.current_gate_id', true)::uuid
+                       ELSE NULL
+                   END
+               ) IS NULL
+               OR g.gate_id = COALESCE(
+                   p_gate_id,
+                   CASE
+                       WHEN current_setting('app.current_gate_id', true) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                           THEN current_setting('app.current_gate_id', true)::uuid
+                       ELSE NULL
+                   END
+               )
+           )
+    )
+END;
 $$;
-ALTER FUNCTION udas.has_gate_for_credential(uuid, text, uuid, text[])
+ALTER FUNCTION udas.has_gate_for_credential(uuid, text, uuid, text[], uuid)
     OWNER TO udas_migrator;
 
 -- Capability check used by allowlisted tenant SECURITY DEFINER functions.

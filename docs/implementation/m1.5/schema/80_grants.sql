@@ -34,6 +34,16 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA udas FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA udas_system FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA udas_limiter FROM PUBLIC;
 
+-- Revoke temporary bootstrap CREATE privileges from NOLOGIN definer owners.
+REVOKE CREATE ON SCHEMA udas FROM
+    udas_auth_resolver_owner,
+    udas_gate_ops_owner,
+    udas_runtime_ops_owner,
+    udas_control_ops_owner,
+    udas_maintenance_owner;
+REVOKE CREATE ON SCHEMA udas_system FROM udas_system_ops_owner;
+REVOKE CREATE ON SCHEMA udas_limiter FROM udas_limiter_owner;
+
 -- ===========================================================================
 -- 1. SCHEMA USAGE: only roles that need to resolve objects in a schema.
 -- ===========================================================================
@@ -66,6 +76,57 @@ GRANT USAGE ON SCHEMA udas_limiter TO
     udas_limiter_grp,
     udas_limiter_owner;
 
+-- Revoke PUBLIC on SECURITY DEFINER functions owned by dedicated NOLOGIN owners
+-- (executed under each owner's role for its own exact functions).
+SET ROLE udas_auth_resolver_owner;
+REVOKE ALL ON FUNCTION udas.pre_auth_resolve_application_credential(text) FROM PUBLIC;
+SET ROLE udas_gate_ops_owner;
+REVOKE ALL ON FUNCTION udas.gate_s1_open(uuid, uuid, uuid, text, bytea, text, text, text, uuid, uuid, uuid, uuid, jsonb, jsonb, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.gate_s2_intent_receipt(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.gate_s3_state_committed(uuid, uuid, pg_lsn) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.gate_s3_abort(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.gate_s5_finalize(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea, text, bytea, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s1_credential_issue(uuid, uuid, uuid, bytea, text, text, text, uuid, uuid, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s1_credential_consume(uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s1_credential_rotate_issue(uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s1_credential_rotate_activate(uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s1_credential_rotation_grace_expire(uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s2_intent_receipt(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s3_state_committed(uuid, uuid, pg_lsn) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s3_abort(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.runtime_gate_s5_finalize(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea, text, bytea, timestamptz) FROM PUBLIC;
+SET ROLE udas_runtime_ops_owner;
+REVOKE ALL ON FUNCTION udas.s3_credential_issue(uuid, uuid, uuid, text, uuid, bytea, timestamptz, boolean, integer, integer, integer, uuid, bytea, uuid, uuid, bigint, bigint, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_credential_consume(uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_rotation_issue_replacement(uuid, uuid, text, bytea, timestamptz, uuid, bytea, uuid, uuid, bigint, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_rotation_activate_replacement(uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_rotation_grace_expire(uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+SET ROLE udas_control_ops_owner;
+REVOKE ALL ON FUNCTION udas.rotation_create_workflow(uuid, uuid, uuid, uuid, text, text, uuid, integer, integer, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_credential_revoke(uuid, uuid, uuid, text, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_credential_suspend(uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_credential_reactivate(uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_credential_expire(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_key_transition(uuid, uuid, bigint, text, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_application_credential_activate(uuid, uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas.s3_application_credential_revoke(uuid, uuid, uuid, uuid, bytea, bytea, bytea, jsonb) FROM PUBLIC;
+SET ROLE udas_maintenance_owner;
+REVOKE ALL ON FUNCTION udas.cleanup_terminal_operation_bindings(integer) FROM PUBLIC;
+SET ROLE udas_system_ops_owner;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s1_open(uuid, uuid, uuid, text, bytea, text, text, text, uuid, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s2_intent_receipt(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s3_state_committed(uuid, uuid, pg_lsn) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s3_abort(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_system.system_gate_s5_finalize(uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea, text, bytea, timestamptz) FROM PUBLIC;
+SET ROLE udas_limiter_owner;
+REVOKE ALL ON FUNCTION udas_limiter.consume_global_bucket(text, text, numeric, numeric, numeric, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_limiter.consume_application_source_bucket(uuid, inet, numeric, numeric, numeric, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_limiter.consume_credential_bucket(text, numeric, numeric, numeric, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_limiter.read_store_circuit_state(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_limiter.record_store_circuit_result(text, boolean, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION udas_limiter.cleanup_expired_buckets(integer) FROM PUBLIC;
+SET ROLE udas_migrator;
+
 -- Migration metadata is migrator-only (owner has implicit privileges).
 
 -- ===========================================================================
@@ -88,7 +149,10 @@ GRANT SELECT ON
     udas.credentials,
     udas.credential_verifiers,
     udas.token_policies,
-    udas.policy_versions
+    udas.policy_versions,
+    udas.transition_gates,
+    udas.transition_gate_targets,
+    udas.rotation_workflows
 TO udas_runtime_shared_grp, udas_runtime_cell_grp;
 
 -- ---------------------------------------------------------------------------
@@ -150,14 +214,68 @@ TO udas_gate_ops_owner;
 --     rotation_transition_events.
 -- ---------------------------------------------------------------------------
 GRANT SELECT ON
+    udas.tenants,
+    udas.applications,
+    udas.key_scopes,
+    udas.key_registry,
+    udas.policy_versions,
+    udas.credentials,
+    udas.credential_verifiers,
+    udas.transition_gates,
+    udas.transition_gate_targets,
+    udas.transition_gate_evidence,
+    udas.operation_bindings,
+    udas.rotation_workflows,
+    udas.credential_replacement_relations,
+    udas.audit_events
+TO udas_runtime_ops_owner;
+
+-- PostgreSQL requires UPDATE privilege on >=1 column for SELECT ... FOR SHARE;
+-- tg_key_registry_guard() blocks any same-state mutation by runtime_ops_owner.
+GRANT UPDATE (state_changed_at) ON udas.key_registry TO udas_runtime_ops_owner;
+
+GRANT INSERT, UPDATE ON
+    udas.credentials,
+    udas.operation_bindings,
+    udas.rotation_workflows,
+    udas.credential_replacement_relations
+TO udas_runtime_ops_owner;
+
+GRANT INSERT ON
+    udas.credential_verifiers,
+    udas.audit_events,
+    udas.audit_outbox,
+    udas.audit_outbox_delivery
+TO udas_runtime_ops_owner;
+
+GRANT SELECT ON
+    udas.credentials,
+    udas.policy_versions,
     udas.operation_bindings,
     udas.transition_gates,
-    udas.transition_gate_targets
+    udas.transition_gate_targets,
+    udas.transition_gate_evidence,
+    udas.key_registry,
+    udas.key_scopes,
+    udas.application_auth_state,
+    udas.application_credentials,
+    udas.audit_events
+TO udas_control_ops_owner;
+
+GRANT INSERT, UPDATE ON
+    udas.credentials,
+    udas.key_registry,
+    udas.application_auth_state,
+    udas.application_credentials
 TO udas_control_ops_owner;
 
 GRANT INSERT ON
+    udas.revocations,
     udas.rotation_workflows,
-    udas.rotation_transition_events
+    udas.rotation_transition_events,
+    udas.audit_events,
+    udas.audit_outbox,
+    udas.audit_outbox_delivery
 TO udas_control_ops_owner;
 
 -- ---------------------------------------------------------------------------
@@ -207,15 +325,43 @@ GRANT UPDATE ON
 TO udas_exporter_grp;
 
 -- ===========================================================================
--- 3. SYSTEM TABLE GRANTS (schema.udas_system): forced RLS USING (true) for
---    dedicated system roles. No exporter, no runtime, no control-plane access.
+-- 3. SYSTEM TABLE GRANTS (schema.udas_system): least-privilege, explicit
+--    DML only; NO DELETE, TRUNCATE, REFERENCES, or TRIGGER grants to
+--    non-migrator roles (SSR-013).
 -- ===========================================================================
 
-GRANT ALL ON ALL TABLES IN SCHEMA udas_system TO
+GRANT SELECT ON ALL TABLES IN SCHEMA udas_system TO
     udas_system_runtime_grp,
     udas_recovery_grp,
     udas_system_ops_owner,
     udas_recovery_ops_owner;
+
+GRANT INSERT, UPDATE ON
+    udas_system.platform_administrators,
+    udas_system.platform_administrator_webauthn_credentials,
+    udas_system.platform_administrator_sessions,
+    udas_system.platform_administrator_recovery_requests,
+    udas_system.system_key_registry,
+    udas_system.system_audit_outbox_delivery,
+    udas_system.system_audit_quarantine,
+    udas_system.system_audit_legal_holds
+TO udas_system_runtime_grp, udas_recovery_grp, udas_recovery_ops_owner;
+
+GRANT INSERT ON
+    udas_system.platform_administrator_recovery_approvals,
+    udas_system.system_audit_events,
+    udas_system.system_audit_outbox
+TO udas_system_runtime_grp, udas_recovery_grp, udas_recovery_ops_owner;
+
+GRANT INSERT, UPDATE ON
+    udas_system.system_transition_gates,
+    udas_system.system_operation_bindings
+TO udas_system_ops_owner;
+
+GRANT INSERT ON
+    udas_system.system_transition_gate_targets,
+    udas_system.system_transition_gate_evidence
+TO udas_system_ops_owner;
 
 -- ===========================================================================
 -- 4. LIMITER TABLE GRANTS (schema.udas_limiter): owner-only DML on bucket
@@ -290,12 +436,13 @@ GRANT EXECUTE ON FUNCTION udas.is_registered_critical_event_type(text) TO
 --     bodies (owner needs EXECUTE); not directly called by callers.
 GRANT EXECUTE ON FUNCTION udas.assert_session_event_capable(text) TO
     udas_gate_ops_owner,
+    udas_runtime_ops_owner,
     udas_control_ops_owner,
     udas_maintenance_owner;
 
 -- 6e. has_gate_for_credential: called by credential/rotation guard triggers
 --     (SECURITY INVOKER); the invoking caller needs EXECUTE.
-GRANT EXECUTE ON FUNCTION udas.has_gate_for_credential(uuid, text, uuid, text[]) TO
+GRANT EXECUTE ON FUNCTION udas.has_gate_for_credential(uuid, text, uuid, text[], uuid) TO
     udas_runtime_shared_grp,
     udas_runtime_cell_grp,
     udas_control_shared_grp,
@@ -337,23 +484,132 @@ GRANT EXECUTE ON FUNCTION udas.actor_is_system_runtime() TO
     udas_system_ops_owner,
     udas_recovery_ops_owner;
 
--- 6g. jsonb_has_forbidden_secret_key: used in CHECK constraints; no direct
---     caller grant needed beyond CHECK-constraint owner evaluation.
+-- 6g. jsonb_has_forbidden_secret_key: CHECK constraints execute under the
+--     inserting role's privileges in PostgreSQL; grant EXECUTE to every role
+--     that inserts into tables with forbidden-secret CHECK constraints.
+GRANT EXECUTE ON FUNCTION udas.jsonb_has_forbidden_secret_key(jsonb) TO
+    udas_gate_ops_owner,
+    udas_runtime_ops_owner,
+    udas_control_ops_owner,
+    udas_control_shared_grp,
+    udas_control_cell_grp,
+    udas_system_runtime_grp,
+    udas_system_ops_owner,
+    udas_recovery_grp,
+    udas_recovery_ops_owner;
 
 -- 6h. Resolver: SECURITY DEFINER owned by udas_auth_resolver_owner; callers
 --     are runtime roles performing pre-auth credential resolution.
+SET ROLE udas_auth_resolver_owner;
 GRANT EXECUTE ON FUNCTION udas.pre_auth_resolve_application_credential(text) TO
     udas_runtime_shared_grp,
     udas_runtime_cell_grp;
 
 -- 6i. Tenant gate SECURITY DEFINER functions: callers are control-plane roles.
+SET ROLE udas_gate_ops_owner;
 GRANT EXECUTE ON FUNCTION udas.gate_s1_open(
     uuid, uuid, uuid, text, bytea, text, text, text,
     uuid, uuid, uuid, uuid, jsonb, jsonb, uuid
 ) TO udas_control_shared_grp, udas_control_cell_grp;
 
+SET ROLE udas_control_ops_owner;
 GRANT EXECUTE ON FUNCTION udas.rotation_create_workflow(
     uuid, uuid, uuid, uuid, text, text, uuid, integer, integer, uuid
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+-- 6i-2. Runtime-specific gate wrappers (SSR-007): 5 approved events ONLY.
+SET ROLE udas_gate_ops_owner;
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s1_credential_issue(
+    uuid, uuid, uuid, bytea, text, text, text, uuid, uuid, jsonb, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s1_credential_consume(
+    uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s1_credential_rotate_issue(
+    uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s1_credential_rotate_activate(
+    uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb, uuid
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s1_credential_rotation_grace_expire(
+    uuid, uuid, uuid, bytea, text, text, uuid, uuid, jsonb, jsonb, uuid
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s2_intent_receipt(
+    uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s3_state_committed(uuid, uuid, pg_lsn)
+TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s3_abort(
+    uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.runtime_gate_s5_finalize(
+    uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea, text, bytea, timestamptz
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp;
+
+-- 6i-3. Narrow S3 state-transition SECURITY DEFINER procedures (SSR-006).
+SET ROLE udas_runtime_ops_owner;
+GRANT EXECUTE ON FUNCTION udas.s3_credential_issue(
+    uuid, uuid, uuid, text, uuid, bytea, timestamptz, boolean, integer,
+    integer, integer, uuid, bytea, uuid, uuid, bigint, bigint,
+    uuid, bytea, bytea, bytea, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_credential_consume(
+    uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_rotation_issue_replacement(
+    uuid, uuid, text, bytea, timestamptz, uuid, bytea, uuid, uuid, bigint,
+    uuid, bytea, bytea, bytea, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_rotation_activate_replacement(
+    uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_rotation_grace_expire(
+    uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp;
+
+SET ROLE udas_control_ops_owner;
+GRANT EXECUTE ON FUNCTION udas.s3_credential_revoke(
+    uuid, uuid, uuid, text, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_credential_suspend(
+    uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_credential_reactivate(
+    uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_credential_expire(uuid, text)
+TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_key_transition(
+    uuid, uuid, bigint, text, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_application_credential_activate(
+    uuid, uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+GRANT EXECUTE ON FUNCTION udas.s3_application_credential_revoke(
+    uuid, uuid, uuid, uuid, bytea, bytea, bytea, jsonb
+) TO udas_control_shared_grp, udas_control_cell_grp;
+
+SET ROLE udas_gate_ops_owner;
+GRANT EXECUTE ON FUNCTION udas.gate_s2_intent_receipt(
+    uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea
 ) TO udas_control_shared_grp, udas_control_cell_grp;
 
 GRANT EXECUTE ON FUNCTION udas.gate_s3_state_committed(uuid, uuid, pg_lsn) TO
@@ -368,12 +624,18 @@ GRANT EXECUTE ON FUNCTION udas.gate_s5_finalize(
 ) TO udas_control_shared_grp, udas_control_cell_grp;
 
 -- 6j. Maintenance SECURITY DEFINER function: caller is maintenance owner.
+SET ROLE udas_maintenance_owner;
 GRANT EXECUTE ON FUNCTION udas.cleanup_terminal_operation_bindings(integer) TO
     udas_maintenance_owner;
 
 -- 6k. System gate SECURITY DEFINER functions: caller is system runtime group.
+SET ROLE udas_system_ops_owner;
 GRANT EXECUTE ON FUNCTION udas_system.system_gate_s1_open(
     uuid, uuid, uuid, text, bytea, text, text, text, uuid, jsonb, jsonb
+) TO udas_system_runtime_grp;
+
+GRANT EXECUTE ON FUNCTION udas_system.system_gate_s2_intent_receipt(
+    uuid, uuid, bigint, bytea, bigint, bytea, bytea, bytea
 ) TO udas_system_runtime_grp;
 
 GRANT EXECUTE ON FUNCTION udas_system.system_gate_s3_state_committed(uuid, uuid, pg_lsn) TO
@@ -388,6 +650,7 @@ GRANT EXECUTE ON FUNCTION udas_system.system_gate_s5_finalize(
 ) TO udas_system_runtime_grp;
 
 -- 6l. System assertion helper: called by system gate bodies; owner needs EXECUTE.
+SET ROLE udas_migrator;
 GRANT EXECUTE ON FUNCTION udas_system.assert_session_system_event_capable(text) TO
     udas_system_ops_owner;
 
@@ -395,6 +658,7 @@ GRANT EXECUTE ON FUNCTION udas.is_registered_critical_event_type(text) TO
     udas_system_ops_owner;
 
 -- 6m. Limiter SECURITY DEFINER functions: callers are limiter group members.
+SET ROLE udas_limiter_owner;
 GRANT EXECUTE ON FUNCTION udas_limiter.consume_global_bucket(
     text, text, numeric, numeric, numeric, integer
 ) TO udas_limiter_grp;
@@ -417,6 +681,8 @@ GRANT EXECUTE ON FUNCTION udas_limiter.record_store_circuit_result(
 GRANT EXECUTE ON FUNCTION udas_limiter.cleanup_expired_buckets(integer) TO
     udas_limiter_owner;
 
+SET ROLE udas_migrator;
+
 -- ===========================================================================
 -- 7. DEFAULT PRIVILEGES: future objects in the schema inherit default-deny
 --    (no PUBLIC). Migrator as owner creates new objects; no automatic grants
@@ -437,6 +703,4 @@ COMMENT ON TABLE udas.audit_outbox IS 'Immutable audit outbox; exporter SELECT o
 COMMENT ON TABLE udas.audit_outbox_delivery IS 'Mutable delivery metadata; exporter UPDATE only.';
 COMMENT ON TABLE udas.audit_quarantine IS 'Quarantined/poison events; exporter SELECT only.';
 COMMENT ON TABLE udas.audit_legal_holds IS 'Legal holds; exporter SELECT only.';
-COMMENT ON ROLE udas_exporter_grp IS 'Audit/outbox export group; no credential/key/system table access.';
-COMMENT ON ROLE udas_limiter_grp IS 'DEC-11 limiter group; execute allowlisted limiter functions only.';
-COMMENT ON ROLE udas_breakglass_grp IS 'Sealed break-glass group; no standing object grants in baseline.';
+-- Note: COMMENT ON ROLE statements live in 00_bootstrap_roles.sql (executed as bootstrap superuser).

@@ -56,6 +56,7 @@ CREATE TABLE udas.administrator_webauthn_credentials (
     last_used_at timestamptz NULL,
     revoked_at timestamptz NULL,
     PRIMARY KEY (tenant_id, id),
+    UNIQUE (tenant_id, administrator_id, id),
     UNIQUE (credential_id),
     CONSTRAINT administrator_webauthn_admin_fk
         FOREIGN KEY (tenant_id, administrator_id)
@@ -87,8 +88,8 @@ CREATE TABLE udas.administrator_sessions (
         FOREIGN KEY (tenant_id, administrator_id)
         REFERENCES udas.administrators(tenant_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT administrator_sessions_webauthn_fk
-        FOREIGN KEY (tenant_id, webauthn_credential_id)
-        REFERENCES udas.administrator_webauthn_credentials(tenant_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+        FOREIGN KEY (tenant_id, administrator_id, webauthn_credential_id)
+        REFERENCES udas.administrator_webauthn_credentials(tenant_id, administrator_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT administrator_sessions_time_chk CHECK (
         idle_expires_at > created_at
         AND absolute_expires_at >= idle_expires_at
@@ -122,7 +123,7 @@ CREATE TABLE udas.administrator_recovery_requests (
         REFERENCES udas.administrators(tenant_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT administrator_recovery_time_chk CHECK (
         expires_at > created_at
-        AND (decided_at IS NULL OR decided_at <= expires_at)
+        AND (decided_at IS NULL OR (decided_at >= created_at AND decided_at <= expires_at))
         AND (executed_at IS NULL OR (status = 'executed' AND executed_at >= created_at))
     )
 );
@@ -211,6 +212,7 @@ CREATE TABLE udas.policy_versions (
     automatic_rotation_enabled boolean NOT NULL DEFAULT false,
     rotation_interval_seconds bigint NULL CHECK (rotation_interval_seconds IS NULL OR rotation_interval_seconds > 0),
     rotation_grace_seconds integer NULL CHECK (rotation_grace_seconds IS NULL OR rotation_grace_seconds >= 0),
+    credential_rotation_grace_seconds integer NULL CHECK (credential_rotation_grace_seconds IS NULL OR credential_rotation_grace_seconds >= 0),
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     created_by text NOT NULL,
     PRIMARY KEY (tenant_id, id),
@@ -240,15 +242,17 @@ CREATE TABLE udas.policy_versions (
          AND max_rotation_interval_seconds IS NULL
          AND (automatic_rotation_enabled = false
               OR (rotation_interval_seconds IS NOT NULL
-                  AND rotation_grace_seconds IS NOT NULL
-                  AND rotation_grace_seconds < rotation_interval_seconds)))
+                  AND credential_rotation_grace_seconds IS NOT NULL
+                  AND credential_rotation_grace_seconds < rotation_interval_seconds)))
     )
 );
 ALTER TABLE udas.policy_versions OWNER TO udas_migrator;
 COMMENT ON COLUMN udas.policy_versions.rotation_grace_seconds IS
-    'Overlap grace, never the automatic rotation interval. Existing M1.2 concept, extended to rotation policy.';
+    'DEC-08 key-rotation overlap grace ONLY; distinct from automatic bearer credential rotation overlap (SSR-021).';
+COMMENT ON COLUMN udas.policy_versions.credential_rotation_grace_seconds IS
+    'Automatic bearer credential rotation overlap grace seconds; distinct from key-rotation rotation_grace_seconds (SSR-021).';
 COMMENT ON COLUMN udas.policy_versions.rotation_interval_seconds IS
-    'Approved DEC-XX automatic rotation interval; distinct from credential overlap grace.';
+    'Approved automatic bearer credential rotation interval; distinct from both grace fields.';
 
 CREATE INDEX policy_versions_policy_lookup
     ON udas.policy_versions (tenant_id, policy_id, version_no DESC);

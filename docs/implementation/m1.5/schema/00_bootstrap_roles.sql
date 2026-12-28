@@ -36,6 +36,24 @@ BEGIN
             );
         END IF;
     END LOOP;
+    EXECUTE format('GRANT CREATE ON DATABASE %I TO udas_migrator', current_database());
+    -- Allow udas_migrator (NOLOGIN migration owner) to assign ownership of
+    -- reviewed SECURITY DEFINER functions to their dedicated NOLOGIN owner roles.
+    -- INHERIT FALSE prevents implicit privilege inheritance; runtime/control roles
+    -- receive NONE of these memberships.
+    FOREACH role_name IN ARRAY ARRAY[
+        'udas_auth_resolver_owner',
+        'udas_runtime_ops_owner',
+        'udas_control_ops_owner',
+        'udas_system_ops_owner',
+        'udas_recovery_ops_owner',
+        'udas_limiter_owner',
+        'udas_gate_ops_owner',
+        'udas_maintenance_owner'
+    ]
+    LOOP
+        EXECUTE format('GRANT %I TO udas_migrator WITH INHERIT FALSE, SET TRUE', role_name);
+    END LOOP;
 END
 $$;
 

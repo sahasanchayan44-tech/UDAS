@@ -198,7 +198,7 @@ Already-approved logical direction retained: DEC-04 key scope/purpose, DEC-05/06
 
 ## 13. Documentation link and static consistency checks
 
-All checks below were executed on 2026-12-27 from `/home/sanchayan/Projects/UDAS`. They are documentation/static checks only; they do not validate PostgreSQL, RLS, Vault, IRA, rollback, concurrency, rotation, restore, or production readiness.
+All checks below were executed on 2026-12-27 from `<repo-root>`. They are documentation/static checks only; they do not validate PostgreSQL, RLS, Vault, IRA, rollback, concurrency, rotation, restore, or production readiness.
 
 ### 13.1 Documentation relative-link check
 

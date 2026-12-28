@@ -41,6 +41,7 @@ CREATE TABLE udas.key_registry (
     UNIQUE (key_id),
     UNIQUE (provider_ref),
     UNIQUE (tenant_id, key_id, scope_id),
+    UNIQUE (tenant_id, key_id, scope_id, purpose),
     CONSTRAINT key_registry_scope_fk
         FOREIGN KEY (tenant_id, scope_id)
         REFERENCES udas.key_scopes(tenant_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT
@@ -163,8 +164,8 @@ CREATE TABLE udas.application_credentials (
         FOREIGN KEY (tenant_id, application_id)
         REFERENCES udas.applications(tenant_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT application_credentials_key_fk
-        FOREIGN KEY (tenant_id, key_id, key_scope_id)
-        REFERENCES udas.key_registry(tenant_id, key_id, scope_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+        FOREIGN KEY (tenant_id, key_id, key_scope_id, key_purpose)
+        REFERENCES udas.key_registry(tenant_id, key_id, scope_id, purpose) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT application_credentials_time_chk CHECK (
         (expires_at IS NULL OR expires_at > created_at)
         AND (activated_at IS NULL OR activated_at >= created_at)
@@ -192,7 +193,18 @@ $$
 DECLARE
     scoped_scope_type text;
     scoped_application_id uuid;
+    kr_purpose text;
 BEGIN
+    SELECT kr.purpose INTO kr_purpose
+      FROM udas.key_registry kr
+     WHERE kr.tenant_id = NEW.tenant_id
+       AND kr.key_id = NEW.key_id
+       AND kr.scope_id = NEW.key_scope_id;
+    IF NOT FOUND OR kr_purpose <> 'application-auth' OR NEW.key_purpose <> 'application-auth' THEN
+        RAISE EXCEPTION 'application credential must bind an application-auth key'
+            USING ERRCODE = '23514';
+    END IF;
+
     SELECT ks.scope_type, ks.application_id
       INTO scoped_scope_type, scoped_application_id
       FROM udas.key_scopes ks

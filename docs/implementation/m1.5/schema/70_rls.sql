@@ -7,10 +7,10 @@ CREATE POLICY tenants_tenant_select ON udas.tenants
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (id = udas.current_tenant_uuid());
 CREATE POLICY tenants_tenant_insert ON udas.tenants
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (id = udas.current_tenant_uuid());
 CREATE POLICY tenants_tenant_update ON udas.tenants
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (id = udas.current_tenant_uuid())
     WITH CHECK (id = udas.current_tenant_uuid());
 
@@ -20,10 +20,10 @@ CREATE POLICY administrators_tenant_select ON udas.administrators
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrators_tenant_insert ON udas.administrators
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrators_tenant_update ON udas.administrators
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -33,10 +33,10 @@ CREATE POLICY administrator_webauthn_credentials_tenant_select ON udas.administr
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_webauthn_credentials_tenant_insert ON udas.administrator_webauthn_credentials
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_webauthn_credentials_tenant_update ON udas.administrator_webauthn_credentials
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -46,10 +46,10 @@ CREATE POLICY administrator_sessions_tenant_select ON udas.administrator_session
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_sessions_tenant_insert ON udas.administrator_sessions
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_sessions_tenant_update ON udas.administrator_sessions
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -59,10 +59,10 @@ CREATE POLICY administrator_recovery_requests_tenant_select ON udas.administrato
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_recovery_requests_tenant_insert ON udas.administrator_recovery_requests
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_recovery_requests_tenant_update ON udas.administrator_recovery_requests
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -72,10 +72,10 @@ CREATE POLICY administrator_recovery_approvals_tenant_select ON udas.administrat
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_recovery_approvals_tenant_insert ON udas.administrator_recovery_approvals
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY administrator_recovery_approvals_tenant_update ON udas.administrator_recovery_approvals
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -85,10 +85,10 @@ CREATE POLICY applications_tenant_select ON udas.applications
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY applications_tenant_insert ON udas.applications
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY applications_tenant_update ON udas.applications
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -98,10 +98,10 @@ CREATE POLICY token_policies_tenant_select ON udas.token_policies
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY token_policies_tenant_insert ON udas.token_policies
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY token_policies_tenant_update ON udas.token_policies
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -111,10 +111,10 @@ CREATE POLICY policy_versions_tenant_select ON udas.policy_versions
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY policy_versions_tenant_insert ON udas.policy_versions
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY policy_versions_tenant_update ON udas.policy_versions
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -124,10 +124,10 @@ CREATE POLICY key_scopes_tenant_select ON udas.key_scopes
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY key_scopes_tenant_insert ON udas.key_scopes
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY key_scopes_tenant_update ON udas.key_scopes
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -137,10 +137,10 @@ CREATE POLICY key_registry_tenant_select ON udas.key_registry
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY key_registry_tenant_insert ON udas.key_registry
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY key_registry_tenant_update ON udas.key_registry
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -150,10 +150,10 @@ CREATE POLICY application_credentials_tenant_select ON udas.application_credenti
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY application_credentials_tenant_insert ON udas.application_credentials
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY application_credentials_tenant_update ON udas.application_credentials
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -163,10 +163,10 @@ CREATE POLICY application_auth_state_tenant_select ON udas.application_auth_stat
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY application_auth_state_tenant_insert ON udas.application_auth_state
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY application_auth_state_tenant_update ON udas.application_auth_state
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -176,10 +176,10 @@ CREATE POLICY credentials_tenant_select ON udas.credentials
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credentials_tenant_insert ON udas.credentials
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credentials_tenant_update ON udas.credentials
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -189,10 +189,10 @@ CREATE POLICY credential_verifiers_tenant_select ON udas.credential_verifiers
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credential_verifiers_tenant_insert ON udas.credential_verifiers
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credential_verifiers_tenant_update ON udas.credential_verifiers
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -202,10 +202,10 @@ CREATE POLICY revocations_tenant_select ON udas.revocations
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY revocations_tenant_insert ON udas.revocations
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY revocations_tenant_update ON udas.revocations
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -215,10 +215,10 @@ CREATE POLICY audit_events_tenant_select ON udas.audit_events
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_events_tenant_insert ON udas.audit_events
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_events_tenant_update ON udas.audit_events
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -228,10 +228,10 @@ CREATE POLICY audit_outbox_tenant_select ON udas.audit_outbox
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_outbox_tenant_insert ON udas.audit_outbox
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_outbox_tenant_update ON udas.audit_outbox
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -241,10 +241,10 @@ CREATE POLICY audit_outbox_delivery_tenant_select ON udas.audit_outbox_delivery
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_outbox_delivery_tenant_insert ON udas.audit_outbox_delivery
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_outbox_delivery_tenant_update ON udas.audit_outbox_delivery
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -254,10 +254,10 @@ CREATE POLICY audit_quarantine_tenant_select ON udas.audit_quarantine
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_quarantine_tenant_insert ON udas.audit_quarantine
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_quarantine_tenant_update ON udas.audit_quarantine
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -267,10 +267,10 @@ CREATE POLICY audit_legal_holds_tenant_select ON udas.audit_legal_holds
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_legal_holds_tenant_insert ON udas.audit_legal_holds
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY audit_legal_holds_tenant_update ON udas.audit_legal_holds
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_exporter_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -280,10 +280,10 @@ CREATE POLICY transition_gates_tenant_select ON udas.transition_gates
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gates_tenant_insert ON udas.transition_gates
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gates_tenant_update ON udas.transition_gates
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -293,10 +293,10 @@ CREATE POLICY transition_gate_targets_tenant_select ON udas.transition_gate_targ
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gate_targets_tenant_insert ON udas.transition_gate_targets
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gate_targets_tenant_update ON udas.transition_gate_targets
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -306,10 +306,10 @@ CREATE POLICY transition_gate_evidence_tenant_select ON udas.transition_gate_evi
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gate_evidence_tenant_insert ON udas.transition_gate_evidence
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY transition_gate_evidence_tenant_update ON udas.transition_gate_evidence
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -319,10 +319,10 @@ CREATE POLICY operation_bindings_tenant_select ON udas.operation_bindings
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY operation_bindings_tenant_insert ON udas.operation_bindings
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY operation_bindings_tenant_update ON udas.operation_bindings
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -332,10 +332,10 @@ CREATE POLICY rotation_workflows_tenant_select ON udas.rotation_workflows
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY rotation_workflows_tenant_insert ON udas.rotation_workflows
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY rotation_workflows_tenant_update ON udas.rotation_workflows
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -345,10 +345,10 @@ CREATE POLICY credential_replacement_relations_tenant_select ON udas.credential_
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credential_replacement_relations_tenant_insert ON udas.credential_replacement_relations
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY credential_replacement_relations_tenant_update ON udas.credential_replacement_relations
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 
@@ -358,10 +358,10 @@ CREATE POLICY rotation_transition_events_tenant_select ON udas.rotation_transiti
     FOR SELECT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY rotation_transition_events_tenant_insert ON udas.rotation_transition_events
-    FOR INSERT TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR INSERT TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 CREATE POLICY rotation_transition_events_tenant_update ON udas.rotation_transition_events
-    FOR UPDATE TO udas_runtime_shared_grp, udas_runtime_cell_grp, udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
+    FOR UPDATE TO udas_control_shared_grp, udas_control_cell_grp, udas_recovery_grp, udas_migrator, udas_runtime_ops_owner, udas_control_ops_owner, udas_recovery_ops_owner, udas_maintenance_owner
     USING (tenant_id = udas.current_tenant_uuid())
     WITH CHECK (tenant_id = udas.current_tenant_uuid());
 

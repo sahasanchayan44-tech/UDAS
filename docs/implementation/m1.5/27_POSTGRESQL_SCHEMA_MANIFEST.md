@@ -3,7 +3,7 @@
 **Date:** 2026-12-28  
 **Status:** Manifest of all schema files, tables, functions, triggers, roles, RLS policies, and grants in the M1.5 PostgreSQL baseline schema freeze. Review-level inventory only; not executed against a live PostgreSQL instance.
 
-## 1. File inventory (17 SQL files, ordered by dependency)
+## 1. File inventory (18 SQL files, ordered by dependency)
 
 | # | File | Purpose | Approx. lines |
 |---|---|---|---|
@@ -17,7 +17,8 @@
 | 50 | `50_operations_rotation_audit.sql` | Event taxonomy, secret-scan UDF, audit/outbox tables, gates/targets/evidence, operation bindings, rotation workflows, replacement relations, rotation transition events | 630 |
 | 51 | `51_operations_helpers.sql` | `has_gate_for_credential`, `assert_session_event_capable` | 97 |
 | 52 | `52_operations_rotation_triggers.sql` | Guard triggers for audit/outbox/gates/targets/evidence/bindings/rotation/replacement/rotation events | 1023 |
-| 54 | `54_gate_functions.sql` | Tenant SECURITY DEFINER gate functions (S1/S3/S5, rotation create, cleanup) | 544 |
+| 54 | `54_gate_functions.sql` | Tenant SECURITY DEFINER gate functions (S1/S2/S3/S5, rotation create, cleanup) + 9 runtime-specific gate wrappers (`SSR-007`) | updated |
+| 55 | `55_state_transition_functions.sql` | 12 narrow S3 SECURITY DEFINER state-transition procedures (`SSR-006`) | new |
 | 60 | `60_system_limiter.sql` | `udas_system` platform tables (15); `udas_limiter` store tables (4) | 410 |
 | 62 | `62_system_limiter_triggers.sql` | System and limiter guard triggers | 565 |
 | 64 | `64_system_limiter_functions.sql` | System gate functions and limiter functions (SECURITY DEFINER) | 697 |
@@ -28,7 +29,7 @@
 **Baseline total (00–70):** 6,478 lines across 15 files.  
 **With grants + postconditions (80–90):** 17 files total.
 
-## 2. Table inventory (47 tables)
+## 2. Table inventory (48 tables: 47 forced-RLS + 1 `udas_meta.schema_migrations`)
 
 ### 2.1 Schema `udas` — 28 tenant tables
 
@@ -36,7 +37,7 @@
 |---|---|---|---|---|---|
 | 1 | `tenants` | `udas_migrator` | yes | yes | `(id)` |
 | 2 | `administrators` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
-| 3 | `administrator_webauthn_credentials` | `udas_migrator` | yes | yes | `(admin_id, id)` |
+| 3 | `administrator_webauthn_credentials` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 4 | `administrator_sessions` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 5 | `administrator_recovery_requests` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 6 | `administrator_recovery_approvals` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
@@ -48,12 +49,12 @@
 | 12 | `application_credentials` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 13 | `application_auth_state` | `udas_migrator` | yes | yes | `(tenant_id, application_id)` |
 | 14 | `credentials` | `udas_migrator` | yes | yes | `(tenant_id, credential_id)` |
-| 15 | `credential_verifiers` | `udas_migrator` | yes | yes | `(tenant_id, credential_id, key_id)` |
+| 15 | `credential_verifiers` | `udas_migrator` | yes | yes | `(tenant_id, credential_id)` |
 | 16 | `revocations` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
-| 17 | `audit_events` | `udas_migrator` | yes | yes | `(tenant_id, gate_id)` |
-| 18 | `audit_outbox` | `udas_migrator` | yes | yes | `(tenant_id, event_id)` |
-| 19 | `audit_outbox_delivery` | `udas_migrator` | yes | yes | `(tenant_id, event_id)` |
-| 20 | `audit_quarantine` | `udas_migrator` | yes | yes | `(tenant_id, event_id)` |
+| 17 | `audit_events` | `udas_migrator` | yes | yes | `(tenant_id, event_id)` |
+| 18 | `audit_outbox` | `udas_migrator` | yes | yes | `(tenant_id, outbox_id)` |
+| 19 | `audit_outbox_delivery` | `udas_migrator` | yes | yes | `(tenant_id, outbox_id)` |
+| 20 | `audit_quarantine` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 21 | `audit_legal_holds` | `udas_migrator` | yes | yes | `(tenant_id, id)` |
 | 22 | `transition_gates` | `udas_migrator` | yes | yes | `(tenant_id, gate_id)` |
 | 23 | `transition_gate_targets` | `udas_migrator` | yes | yes | `(tenant_id, gate_id, target_sequence)` |

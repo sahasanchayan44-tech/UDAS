@@ -1,0 +1,42 @@
+UDAS (Universal Dynamic Authentication System)
+Proprietary Source-Available Software License Notice
+
+Copyright (c) 2026 [RIGHTS HOLDER LEGAL NAME — TO BE CONFIRMED]. All rights reserved.
+
+This software is PROPRIETARY and SOURCE-AVAILABLE. It is NOT open-source
+software and is NOT licensed under an OSI-approved license (such as Apache 2.0,
+MIT, or GPL).
+
+1. PERMITTED SOURCE INSPECTION
+   Public access to this repository is provided solely for viewing, reading,
+   and evaluating the source code and documentation.
+
+2. NO IMPLIED DEPLOYMENT OR MODIFICATION RIGHTS
+   Viewing or cloning this repository does NOT grant any right to deploy,
+   execute in production, copy for operational use, or modify this software for
+   commercial or organizational use.
+
+3. COMMERCIAL LICENSE REQUIRED
+   Commercial or organizational use, internal deployment, and internal source
+   modification require a separate, executed paid organizational license
+   agreement. See docs/legal/COMMERCIAL_LICENSE.md (DRAFT — SUBJECT TO LEGAL
+   REVIEW) and docs/legal/LICENSE_POLICY.md for the licensing policy.
+
+4. PROHIBITED USES
+   Without prior written authorization from the rights holder, you may NOT:
+   - Redistribute, republish, mirror, or share the software or modified works.
+   - Sell, resell, rent, lease, lend, or sublicense the software.
+   - Provide the software as a hosted service, SaaS, managed service, or
+     third-party authentication platform for external organizations.
+   - Claim rights on behalf of affiliates or subsidiaries not expressly covered
+     by an executed license agreement.
+
+5. THIRD-PARTY COMPONENTS
+   Any third-party libraries, tools, or standards referenced or used alongside
+   this software remain subject to their respective owners' licenses. No
+   ownership of third-party components is claimed herein.
+
+6. NO WARRANTY
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.

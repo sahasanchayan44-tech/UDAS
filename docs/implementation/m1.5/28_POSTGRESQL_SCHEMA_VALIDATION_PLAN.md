@@ -193,13 +193,38 @@ All 23 scenarios from [22_AUTOMATIC_ROTATION_FAILURE_MATRIX.md](22_AUTOMATIC_ROT
 | ISO-04 | Full cell compromise simulation; compare shared-profile compromise | Shared-profile limitation documented; not claimed as isolation | `PROPOSED — NOT EXECUTED` | No cell deployment environment |
 | RLS-05 | Shared-runtime arbitrary SQL demonstration | Compromise limitation reproduced and recorded | `PROPOSED — NOT EXECUTED` | No execution environment |
 
-## 19. Execution summary
+## 18b. Approved Owner Decisions Validation Cases (`SSR-006`, `SSR-007`, `SSR-021`)
+
+All 18 cases below are **`PROPOSED — NOT EXECUTED`** (no PostgreSQL instance available).
+
+| ID | Purpose | Setup | Execution | Expected result | Failure condition | Status |
+|---|---|---|---|---|---|---|
+| `OD-01` | Unauthorized runtime event types | Runtime login session with valid tenant GUC | Attempt calling generic `gate_s1_open` with `key.retire` or `policy.security_change` | Rejected `42501` | Any non-allowlisted event gate created | `PROPOSED — NOT EXECUTED` |
+| `OD-02` | Runtime invoking control-plane S3 procedures | Runtime login session | Call `s3_credential_revoke`, `s3_key_transition`, `s3_application_credential_revoke` | Rejected `42501` | Any control procedure executes | `PROPOSED — NOT EXECUTED` |
+| `OD-03` | Cross-tenant mutation attempt | Tenants A & B seeded; GUC set to A | Call `s3_credential_consume` / `s3_credential_revoke` targeting Tenant B credential ID | Fails `23514`/`23503` (0 rows touched) | Tenant B row modified | `PROPOSED — NOT EXECUTED` |
+| `OD-04` | Missing/malformed tenant context | Unset or uppercase `app.current_tenant_id` | Call any `runtime_gate_*` or `s3_*` function | Rejected `42501` | Function proceeds with NULL tenant | `PROPOSED — NOT EXECUTED` |
+| `OD-05` | Unauthorized direct table writes | Runtime login session | Attempt direct `INSERT`/`UPDATE`/`DELETE` on `credentials`, `audit_events`, `audit_outbox` | Rejected `42501` | Any direct DML succeeds | `PROPOSED — NOT EXECUTED` |
+| `OD-06` | Unauthorized procedure execution | `PUBLIC` / `udas_exporter_grp` / `udas_limiter_grp` | Call any `s3_*` or `runtime_gate_*` function | Rejected `42501` | Any non-authorized role executes | `PROPOSED — NOT EXECUTED` |
+| `OD-07` | Incorrect gate identity / event binding | Pending `credential.issue` gate | Call `s3_credential_consume` with that `gate_id` | Rejected `23514` | Mutation executes under wrong gate | `PROPOSED — NOT EXECUTED` |
+| `OD-08` | Atomic rollback on audit/outbox failure | Duplicate `p_audit_outbox_id` or forbidden key in `p_target_metadata` | Call `s3_credential_issue` or `s3_credential_consume` | Entire tx rolls back; credential unchanged | State commits without audit+outbox | `PROPOSED — NOT EXECUTED` |
+| `OD-09` | Concurrent issuance and consumption | Two runtime connections, single-use credential | Race `s3_credential_consume` concurrently | Exactly 1 succeeds (`consumed`); 2nd fails | Dual consumption or `use_count > 1` | `PROPOSED — NOT EXECUTED` |
+| `OD-10` | Concurrent revocation and verification | Runtime consume vs. control revoke barriers | Execute both orders | Committed outcome matches lock order | Consumed after committed revoke | `PROPOSED — NOT EXECUTED` |
+| `OD-11` | Key retirement & credential lock order | Control `s3_key_transition` vs. runtime `s3_credential_issue` | Concurrent barrier trace | Key retirement locks only `key_registry` (no credential fan-out); stale epoch fails `40001` | Deadlock or stale-epoch issuance | `PROPOSED — NOT EXECUTED` |
+| `OD-12` | Rotation replacement activation | `rotation_workflows` in `issuance_completed` | Call `s3_rotation_activate_replacement` | Replacement `created -> active`; workflow `activation_committed` | Replacement active before S3 | `PROPOSED — NOT EXECUTED` |
+| `OD-13` | Zero-overlap commit-time invariant | Zero-overlap rotation S3 | Omit revoking old credential inside tx | Deferred trigger raises `23514` at `COMMIT` | Both old & replacement commit `active` | `PROPOSED — NOT EXECUTED` |
+| `OD-14` | Grace-period expiry exact deadline | Grace rotation active; clock at `>= grace_deadline_at` | Call `s3_credential_consume` and `s3_rotation_grace_expire` | Consume denied; expiry transitions `expired` (`rotation_grace_expired`) | Old accepted at/after deadline | `PROPOSED — NOT EXECUTED` |
+| `OD-15` | Attempt to extend grace via retry | Active grace rotation with fixed `grace_deadline_at` | Replay `s3_rotation_activate_replacement` or update `grace_deadline_at` | Rejected `55000`/`23514`; deadline unchanged | Deadline moves forward | `PROPOSED — NOT EXECUTED` |
+| `OD-16` | Key-rotation vs. credential-rotation grace independence | `rotation_grace_seconds = 300`, `credential_rotation_grace_seconds = 0` | Create automatic rotation workflow | Enforces zero-overlap (`effective_grace_seconds = 0`); key grace unaffected | Uses `rotation_grace_seconds` for cred rotation | `PROPOSED — NOT EXECUTED` |
+| `OD-17` | Unauthorized change to either grace field | Active credential | Attempt `UPDATE` changing `rotation_grace_seconds` or `credential_rotation_grace_seconds` | Rejected `55000` (immutable) | Either grace column mutates | `PROPOSED — NOT EXECUTED` |
+| `OD-18` | `SECURITY DEFINER` privilege escalation & `search_path` | Runtime session creates temp function/table shadowing `udas` | Invoke `runtime_gate_*` / `s3_*` functions | Fixed `search_path = pg_catalog, udas` ignores temp schema | Shadowed object executes | `PROPOSED — NOT EXECUTED` |
+
+## 19. Execution summary (reconciled to actual §2–§18b rows)
 
 | Category | Total rows | EXECUTED | PROPOSED — NOT EXECUTED | BLOCKED |
 |---|---|---|---|---|
 | Schema/migration/constraint/rollback (BP-*) | 4 | 0 | 4 | 0 |
 | Tenant context (CTX-*) | 7 | 0 | 7 | 0 |
-| RLS/roles/exporter/injection (RLS-*) | 7 | 0 | 6 | 1 (RLS-05 overlaps ISO-04) |
+| RLS/roles/exporter/injection (RLS-*) | 7 | 0 | 7 | 0 |
 | Composite FKs/scope/immutability (FK-*) | 3 | 0 | 3 | 0 |
 | Definer/function/system (FN-*) | 3 | 0 | 3 | 0 |
 | Key registry/lifecycle/fencing (KEY-01 + DEC-07) | 1 | 0 | 1 | 0 |
@@ -212,11 +237,12 @@ All 23 scenarios from [22_AUTOMATIC_ROTATION_FAILURE_MATRIX.md](22_AUTOMATIC_ROT
 | DEC-11/13/14 admin-route | 3 | 0 | 0 | 3 |
 | Rotation (ROT-01–12) | 12 | 0 | 12 | 0 |
 | Rotation failure matrix (ROT-F-01–23) | 23 | 0 | 23 | 0 |
-| Backup/restore/replay (BAK/RST/OPS/REC) | 6 | 0 | 6 | 0 |
-| Isolated profile (ISO-* + RLS-05) | 5 | 0 | 4 | 1 |
-| **Total** | **95** | **0** | **89** | **6** |
+| Backup/restore/replay (BAK/RST/OPS/REC) | 5 | 0 | 5 | 0 |
+| Isolated profile (ISO-* + RLS-05) | 5 | 0 | 5 | 0 |
+| Approved owner decisions (OD-01–OD-18) | 18 | 0 | 18 | 0 |
+| **Total (physical rows)** | **113** | **0** | **110** | **3** |
 
-**Note:** RLS-05 is counted once under RLS and once under ISO (overlap). Total unique rows = 94.
+**Note:** `RLS-05` appears in both §4 and §18 (`PROPOSED — NOT EXECUTED` in both). Unique test IDs = **112** (`0 EXECUTED`, `109 PROPOSED — NOT EXECUTED`, `3 BLOCKED`: `DEC-11-01`, `DEC-13-01`, `DEC-14-01`). Reconciled on 2026-12-28 per [31_SCHEMA_REMEDIATION_PLAN.md](31_SCHEMA_REMEDIATION_PLAN.md) §H and extended with 18 `OD-*` cases for SSR-006/007/021.
 
 ## 20. Blockers
 
@@ -233,4 +259,4 @@ All 23 scenarios from [22_AUTOMATIC_ROTATION_FAILURE_MATRIX.md](22_AUTOMATIC_ROT
 
 ## 21. Exit criteria
 
-None currently met. Exit criteria from blueprint §I.5 require all rows `EXECUTED` with evidence or explicitly `BLOCKED` with recorded reason, plus real-environment execution of every rotation failure-matrix scenario. Current state: **0 executed, 89 PROPOSED — NOT EXECUTED, 6 BLOCKED**.
+None currently met. Exit criteria from blueprint §I.5 require all rows `EXECUTED` with evidence or explicitly `BLOCKED` with recorded reason, plus real-environment execution of every rotation failure-matrix scenario. Current state: **0 executed, 110 PROPOSED — NOT EXECUTED (109 unique), 3 BLOCKED** (`DEC-11-01`, `DEC-13-01`, `DEC-14-01`).

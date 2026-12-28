@@ -1,6 +1,6 @@
 # AGENTS.md — Permanent Repository Instructions
 
-This file defines binding instructions for all AI coding agents and automated contributors working in `/home/sanchayan/Projects/UDAS`.
+This file defines binding instructions for all AI coding agents and automated contributors working in `<repo-root>`.
 
 ---
 
